@@ -17,6 +17,7 @@ import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 import app.amisles.hanime.feature.detail.PlaylistSaveViewModel
 import app.amisles.hanime.feature.detail.components.DetailDownloadDialog
 import app.amisles.hanime.domain.model.HanimeVideo
+import app.amisles.hanime.domain.model.normalizeAuthorName
 import app.amisles.hanime.feature.detail.util.shareVideo
 import app.amisles.hanime.ui.viewmodel.QuickDownloadEvent
 import app.amisles.hanime.ui.viewmodel.VideoQuickActionsViewModel
@@ -36,7 +37,10 @@ fun VideoQuickActionsHost(
     val resources by rememberUpdatedState(LocalResources.current)
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val watchLaterIds by viewModel.watchLaterIds.collectAsStateWithLifecycle()
-    val isLogin by LocalAppPreferences.current.activeLoginStateFlow.collectAsStateWithLifecycle()
+    val appPrefs = LocalAppPreferences.current
+    val isLogin by appPrefs.activeLoginStateFlow.collectAsStateWithLifecycle()
+    val blockedAuthors by appPrefs.blockedAuthorsFlow.collectAsStateWithLifecycle()
+    val pendingBlockAuthor by AuthorBlockRequests.pendingAuthor.collectAsStateWithLifecycle()
     val playlistVm: PlaylistSaveViewModel = hiltViewModel()
     val playlistState by playlistVm.state.collectAsStateWithLifecycle()
     val cloudWatchLater by playlistVm.watchLater.collectAsStateWithLifecycle()
@@ -95,9 +99,31 @@ fun VideoQuickActionsHost(
             onShare = { shareVideo(context, video.title, video.videoUrl) },
             onSearchRelated = { onSearchRelated(video.author.ifBlank { video.title }) },
             onDismiss = onDismiss,
+            isBlockedAuthor = video.author.isNotBlank() && (
+                blockedAuthors.any { normalizeAuthorName(it) == normalizeAuthorName(video.author) } ||
+                    pendingBlockAuthor?.let {
+                        normalizeAuthorName(it) == normalizeAuthorName(video.author)
+                    } == true
+                ),
             onBlockAuthor = video.author
                 .takeIf { it.isNotBlank() }
-                ?.let { author -> { AuthorBlockRequests.request(author) } },
+                ?.let { author ->
+                    {
+                        val key = normalizeAuthorName(author)
+                        val pending = pendingBlockAuthor?.let { normalizeAuthorName(it) == key } == true
+                        when {
+                            pending -> AuthorBlockRequests.cancelPending()
+                            blockedAuthors.any { normalizeAuthorName(it) == key } -> {
+                                appPrefs.unblockAuthor(author)
+                                AppSnackbar.show(
+                                    resources.getString(R.string.blocked_authors_removed, author),
+                                    resources.getString(R.string.common_undo)
+                                ) { appPrefs.blockAuthor(author) }
+                            }
+                            else -> AuthorBlockRequests.request(author)
+                        }
+                    }
+                },
             onWatchLater = {
                 if (isLogin) playlistVm.toggleWatchLater() else viewModel.toggleWatchLater(video)
             },

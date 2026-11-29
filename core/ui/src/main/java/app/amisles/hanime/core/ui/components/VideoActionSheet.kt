@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -40,7 +41,8 @@ import app.amisles.hanime.domain.model.HanimeVideo
  * 「收藏」这种自指操作；[isFavorite] 只切换该项的图标与「收藏 / 取消收藏」文案。
  * [onDownload] 为 null 时隐藏下载项（无法拿到 videoId 的场景，如无 id 的列表项）；
  * [onWatchLater] 为 null 时隐藏稍后观看项，[isWatchLater] 决定其文案。
- * [onBlockAuthor] 为 null 时隐藏屏蔽作者项（作者名为空的长按场景）。
+ * [onBlockAuthor] 为 null 时隐藏屏蔽作者项（作者名为空的长按场景）；
+ * [isBlockedAuthor] 为真时该项改为「取消屏蔽」，与详情页的开关语义保持一致。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,7 +56,8 @@ fun VideoActionSheet(
     onDismiss: () -> Unit,
     onWatchLater: (() -> Unit)? = null,
     isWatchLater: Boolean = false,
-    onBlockAuthor: (() -> Unit)? = null
+    onBlockAuthor: (() -> Unit)? = null,
+    isBlockedAuthor: Boolean = false
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -112,8 +115,12 @@ fun VideoActionSheet(
             )
             if (onBlockAuthor != null) {
                 VideoActionRow(
-                    icon = Icons.Outlined.Block,
-                    label = stringResource(R.string.block_author_action, video.author),
+                    icon = if (isBlockedAuthor) Icons.Filled.Block else Icons.Outlined.Block,
+                    label = stringResource(
+                        if (isBlockedAuthor) R.string.unblock_author_action
+                        else R.string.block_author_action,
+                        video.author
+                    ),
                     onClick = { onDismiss(); onBlockAuthor() }
                 )
             }

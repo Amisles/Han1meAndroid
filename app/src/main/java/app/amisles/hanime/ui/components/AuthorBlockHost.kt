@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import app.amisles.hanime.core.ui.R
 import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 import app.amisles.hanime.core.ui.util.AppSnackbar
+import app.amisles.hanime.core.ui.util.AuthorBlockCommand
 import app.amisles.hanime.core.ui.util.AuthorBlockRequests
 import kotlinx.coroutines.delay
 
@@ -51,12 +52,22 @@ fun BoxScope.AuthorBlockHost() {
     var token by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(Unit) {
-        AuthorBlockRequests.events.collect { author ->
-            // 只留一个可撤回的窗口：上一条请求先落库，再开始新的倒计时
-            pending?.let { settings.blockAuthor(it.author) }
-            remaining = AUTHOR_BLOCK_WINDOW_SECONDS
-            pending = PendingAuthorBlock(author, ++token)
+        AuthorBlockRequests.commands.collect { command ->
+            when (command) {
+                is AuthorBlockCommand.Block -> {
+                    // 只留一个可撤回的窗口：上一条请求先落库，再开始新的倒计时
+                    pending?.let { settings.blockAuthor(it.author) }
+                    remaining = AUTHOR_BLOCK_WINDOW_SECONDS
+                    pending = PendingAuthorBlock(command.author, ++token)
+                }
+                AuthorBlockCommand.CancelPending -> pending = null
+            }
         }
+    }
+
+    // 把倒计时中的作者同步给界面：详情页 / 长按菜单据此显示「待生效」并支持再点一次撤回
+    LaunchedEffect(pending?.author) {
+        AuthorBlockRequests.publishPending(pending?.author)
     }
 
     val current = pending

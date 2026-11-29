@@ -62,6 +62,10 @@ internal data class DetailRestState(
     val isWatchLater: Boolean = false,
     val comment: CommentUiState,
     val isLogin: Boolean,
+    /** 当前视频作者是否已被屏蔽（已落库）。 */
+    val isAuthorBlocked: Boolean,
+    /** 当前视频作者是否处在「屏蔽待生效」的倒计时里。 */
+    val isAuthorBlockPending: Boolean,
     val relatedGrid: Boolean,
     val relatedColumns: Int,
     /** 已按屏蔽规则过滤的相关推荐；由页面传入，避免每个区块各自读一遍偏好。 */
@@ -80,7 +84,7 @@ internal data class DetailRestActions(
     val onTagClick: (String) -> Unit,
     val onAuthorClick: (String) -> Unit,
     val onAuthorPageClick: (String) -> Unit,
-    val onBlockAuthor: (String) -> Unit,
+    val onToggleBlockAuthor: () -> Unit,
     val onVideoClick: (String) -> Unit,
     val onLoadComments: (force: Boolean) -> Unit,
     val onLoadMoreComments: () -> Unit,
@@ -328,7 +332,9 @@ private fun DetailIntroPage(
             onTagClick = actions.onTagClick,
             onAuthorClick = actions.onAuthorClick,
             onAuthorPageClick = actions.onAuthorPageClick,
-            onBlockAuthor = { actions.onBlockAuthor(detail.author) }
+            isAuthorBlocked = state.isAuthorBlocked,
+            isAuthorBlockPending = state.isAuthorBlockPending,
+            onToggleBlockAuthor = actions.onToggleBlockAuthor
         )
 
         val playlist = detail.playlist

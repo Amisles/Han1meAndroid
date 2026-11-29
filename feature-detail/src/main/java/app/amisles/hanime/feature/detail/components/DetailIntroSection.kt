@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Share
@@ -54,7 +56,9 @@ internal fun DetailIntroSection(
     onTagClick: (String) -> Unit,
     onAuthorClick: (String) -> Unit,
     onAuthorPageClick: (String) -> Unit,
-    onBlockAuthor: () -> Unit = {},
+    isAuthorBlocked: Boolean = false,
+    isAuthorBlockPending: Boolean = false,
+    onToggleBlockAuthor: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
@@ -106,18 +110,13 @@ internal fun DetailIntroSection(
                     )
                 }
 
-                // 右侧：屏蔽该视频的作者，再是订阅按钮（作者 ID 可解析时展示）
-                IconButton(
-                    onClick = onBlockAuthor,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Block,
-                        contentDescription = stringResource(R.string.block_author_action, detail.author),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                // 右侧：屏蔽 / 取消屏蔽该视频的作者，再是订阅按钮（作者 ID 可解析时展示）
+                BlockAuthorButton(
+                    isBlocked = isAuthorBlocked,
+                    isPending = isAuthorBlockPending,
+                    author = detail.author,
+                    onClick = onToggleBlockAuthor
+                )
                 if (detail.subscribeArtistId.isNotEmpty()) {
                     SubscribeButton(
                         isSubscribed = isSubscribed,
@@ -237,5 +236,52 @@ internal fun DetailIntroSection(
                 modifier = Modifier.padding(bottom = 6.dp)
             )
         }
+    }
+}
+
+/**
+ * 屏蔽 / 取消屏蔽当前作者。
+ *
+ * 三态各自有可辨的外观：未屏蔽是描边灰、待生效是描边主题色（再点即撤回）、已屏蔽是实心
+ * 主题色加底色；只换图标的做法在深色封面上几乎看不出来。
+ */
+@Composable
+private fun BlockAuthorButton(
+    isBlocked: Boolean,
+    isPending: Boolean,
+    author: String,
+    onClick: () -> Unit
+) {
+    val active = isBlocked || isPending
+    val contentDescription = when {
+        isBlocked -> stringResource(R.string.unblock_author_action, author)
+        isPending -> stringResource(R.string.block_author_pending_action)
+        else -> stringResource(R.string.block_author_action, author)
+    }
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(32.dp)
+            .then(
+                if (isBlocked) {
+                    Modifier.background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        CircleShape
+                    )
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        Icon(
+            imageVector = if (isBlocked) Icons.Filled.Block else Icons.Outlined.Block,
+            contentDescription = contentDescription,
+            tint = if (active) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.size(18.dp)
+        )
     }
 }

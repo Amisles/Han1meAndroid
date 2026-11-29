@@ -673,6 +673,8 @@
 
     <!-- 屏蔽作者：长按卡片与详情页的入口、撤销窗口、设置页管理 -->
     <string name="block_author_action">Block this author “%1$s”</string>
+    <string name="unblock_author_action">Unblock this author “%1$s”</string>
+    <string name="block_author_pending_action">Block pending, tap to cancel</string>
     <string name="author_block_pending">Blocked “%1$s”. Applies in %2$d s</string>
     <string name="author_block_confirm">Apply now</string>
     <string name="author_block_undo">Undo</string>

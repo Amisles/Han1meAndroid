@@ -673,6 +673,8 @@
 
     <!-- 屏蔽作者：长按卡片与详情页的入口、撤销窗口、设置页管理 -->
     <string name="block_author_action">封鎖该作者「%1$s」</string>
+    <string name="unblock_author_action">取消封鎖该作者「%1$s」</string>
+    <string name="block_author_pending_action">封鎖待生效，點擊撤回</string>
     <string name="author_block_pending">已封鎖「%1$s」，%2$d 秒後生效</string>
     <string name="author_block_confirm">立即生效</string>
     <string name="author_block_undo">撤回</string>

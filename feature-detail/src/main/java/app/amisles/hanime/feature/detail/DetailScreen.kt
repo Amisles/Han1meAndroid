@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -73,6 +74,7 @@ import app.amisles.hanime.core.ui.theme.LocalUiConfig
 import app.amisles.hanime.core.ui.theme.ResponsiveContent
 import app.amisles.hanime.core.ui.theme.currentWindowSizeInfo
 import app.amisles.hanime.core.ui.theme.rememberBlockedAuthors
+import app.amisles.hanime.core.ui.util.AppSnackbar
 import app.amisles.hanime.core.ui.util.AuthorBlockRequests
 import app.amisles.hanime.domain.preferences.RelatedLayoutMode
 import app.amisles.hanime.domain.model.StartDownloadResult
@@ -85,6 +87,7 @@ import app.amisles.hanime.feature.detail.components.TabletDetailSkeleton
 import app.amisles.hanime.feature.detail.components.UpNextCard
 import app.amisles.hanime.feature.detail.components.VideoUnavailableHint
 import app.amisles.hanime.domain.model.HanimeVideo
+import app.amisles.hanime.domain.model.normalizeAuthorName
 import app.amisles.hanime.domain.model.withoutBlockedAuthors
 import app.amisles.hanime.feature.detail.util.pickInitialSourceUrl
 import app.amisles.hanime.feature.detail.util.shareVideo
@@ -122,6 +125,17 @@ fun DetailScreen(
     val visibleRelatedVideos = remember(videoDetail?.relatedVideos, blockedAuthors) {
         videoDetail?.relatedVideos.orEmpty().withoutBlockedAuthors(blockedAuthors)
     }
+    // 作者的屏蔽按钮是开关：已生效时点击取消屏蔽，倒计时中点一下即撤回
+    val pendingBlockAuthor by AuthorBlockRequests.pendingAuthor.collectAsStateWithLifecycle()
+    val detailAuthor = videoDetail?.author.orEmpty()
+    val detailAuthorKey = remember(detailAuthor) { normalizeAuthorName(detailAuthor) }
+    val isAuthorBlocked = remember(blockedAuthors, detailAuthorKey) {
+        detailAuthorKey.isNotEmpty() && blockedAuthors.any { normalizeAuthorName(it) == detailAuthorKey }
+    }
+    val isAuthorBlockPending = remember(pendingBlockAuthor, detailAuthorKey) {
+        detailAuthorKey.isNotEmpty() &&
+            pendingBlockAuthor?.let { normalizeAuthorName(it) == detailAuthorKey } == true
+    }
     val error by viewModel.error.collectAsStateWithLifecycle()
     // 评论域的调用上下文：csrfToken 与 videoId 都来自视频域，按需构造后传给评论 VM。
     val commentCtx: () -> CommentContext = {
@@ -132,6 +146,7 @@ fun DetailScreen(
         )
     }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val privacyMode = LocalPrivacyMode.current
     val privateMediaTitle = stringResource(R.string.privacy_media_title)
     val downloadQualities by viewModel.downloadQualities.collectAsStateWithLifecycle()
@@ -485,6 +500,8 @@ fun DetailScreen(
         isSubscribing = isSubscribing,
         comment = commentState,
         isLogin = isLogin,
+        isAuthorBlocked = isAuthorBlocked,
+        isAuthorBlockPending = isAuthorBlockPending,
         relatedGrid = relatedGrid,
         relatedColumns = relatedColumns,
         relatedVideos = visibleRelatedVideos
@@ -517,7 +534,19 @@ fun DetailScreen(
         onTagClick = onTagClick,
         onAuthorClick = onAuthorClick,
         onAuthorPageClick = onAuthorPageClick,
-        onBlockAuthor = { author -> AuthorBlockRequests.request(author) },
+        onToggleBlockAuthor = {
+            when {
+                isAuthorBlockPending -> AuthorBlockRequests.cancelPending()
+                isAuthorBlocked -> {
+                    appPrefs.unblockAuthor(detailAuthor)
+                    AppSnackbar.show(
+                        resources.getString(R.string.blocked_authors_removed, detailAuthor),
+                        resources.getString(R.string.common_undo)
+                    ) { appPrefs.blockAuthor(detailAuthor) }
+                }
+                detailAuthor.isNotBlank() -> AuthorBlockRequests.request(detailAuthor)
+            }
+        },
         onVideoClick = onVideoClick,
         onVideoLongClick = onVideoLongClick,
         onLoadComments = { force -> commentVm.loadComments(force = force) },

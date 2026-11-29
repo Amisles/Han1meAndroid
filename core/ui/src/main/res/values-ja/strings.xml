@@ -690,6 +690,8 @@
 
     <!-- 屏蔽作者：长按卡片与详情页的入口、撤销窗口、设置页管理 -->
     <string name="block_author_action">「%1$s」をブロック</string>
+    <string name="unblock_author_action">「%1$s」のブロックを解除</string>
+    <string name="block_author_pending_action">ブロック待機中。タップで中止</string>
     <string name="author_block_pending">「%1$s」をブロックしました。%2$d 秒後に反映されます</string>
     <string name="author_block_confirm">今すぐ反映</string>
     <string name="author_block_undo">取り消す</string>
