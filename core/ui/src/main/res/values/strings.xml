@@ -689,6 +689,20 @@
     <string name="settings_cloudflare_verify_summary">站点要求验证时，在此手动完成</string>
     <string name="settings_cloudflare_verify_no_host">官网网址无效，请先在设置中填写站点地址</string>
 
+    <!-- 屏蔽作者：长按卡片与详情页的入口、撤销窗口、设置页管理 -->
+    <string name="block_author_action">屏蔽该作者「%1$s」</string>
+    <string name="author_block_pending">已屏蔽「%1$s」，%2$d 秒后生效</string>
+    <string name="author_block_confirm">立即生效</string>
+    <string name="author_block_undo">撤回</string>
+    <string name="author_block_done">已屏蔽作者「%1$s」</string>
+    <string name="settings_blocked_authors">屏蔽的作者</string>
+    <string name="settings_blocked_authors_none">未屏蔽任何作者</string>
+    <string name="settings_blocked_authors_summary">已屏蔽 %1$d 位作者</string>
+    <string name="blocked_authors_empty">还没有屏蔽任何作者</string>
+    <string name="blocked_authors_hint">屏蔽后，这些作者的作品不再出现在首页、搜索与相关推荐里；长按视频卡片即可屏蔽作者。</string>
+    <string name="blocked_authors_remove">解除</string>
+    <string name="blocked_authors_removed">已解除对「%1$s」的屏蔽</string>
+
     <!-- Customize UI -->
     <string name="settings_customize_ui">界面定制</string>
     <string name="settings_customize_ui_summary">调整卡片尺寸、图片尺寸与文字大小</string>

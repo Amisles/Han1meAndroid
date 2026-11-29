@@ -32,7 +32,8 @@ class BackupSettingsMapper @Inject constructor(
         subscriptionReminder = settings.subscriptionReminder,
         downloadStoragePath = settings.downloadStoragePathFlow.value,
         searchLayoutMode = settings.searchLayoutMode?.name,
-        playerLayout = PlayerLayoutCodec.encode(settings.playerLayout)
+        playerLayout = PlayerLayoutCodec.encode(settings.playerLayout),
+        blockedAuthors = settings.blockedAuthorsFlow.value.sorted()
     )
 
     fun apply(s: BackupSettings) {
@@ -61,5 +62,6 @@ class BackupSettingsMapper @Inject constructor(
                 ?.let { settings.setSearchLayoutMode(it) }
         }
         s.playerLayout?.let { settings.setPlayerLayout(PlayerLayoutCodec.decode(it)) }
+        s.blockedAuthors?.let { settings.setBlockedAuthors(it.toSet()) }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -44,10 +45,12 @@ import app.amisles.hanime.core.ui.theme.PageLayoutResolver
 import app.amisles.hanime.core.ui.theme.ResponsiveContent
 import app.amisles.hanime.core.ui.theme.WindowWidthSizeClass
 import app.amisles.hanime.core.ui.theme.currentWindowSizeInfo
+import app.amisles.hanime.core.ui.theme.rememberBlockedAuthors
 import app.amisles.hanime.domain.preferences.PageLayoutKey
 import app.amisles.hanime.domain.preferences.PageLayoutMode
 import androidx.compose.material3.MaterialTheme
 import app.amisles.hanime.domain.model.HanimeVideo
+import app.amisles.hanime.domain.model.withoutBlockedAuthors
 
 @Composable
 fun VideoListPageScreen(
@@ -58,7 +61,11 @@ fun VideoListPageScreen(
     onVideoLongClick: (HanimeVideo) -> Unit = {}
 ) {
     val viewModel: VideoListPageViewModel = hiltViewModel()
-    val videos by viewModel.videos.collectAsStateWithLifecycle()
+    val rawVideos by viewModel.videos.collectAsStateWithLifecycle()
+    val blockedAuthors = rememberBlockedAuthors()
+    val videos = remember(rawVideos, blockedAuthors) {
+        rawVideos.withoutBlockedAuthors(blockedAuthors)
+    }
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val appPrefs = LocalAppPreferences.current

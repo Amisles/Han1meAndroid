@@ -65,6 +65,8 @@ import app.amisles.hanime.domain.model.HomeSection
 import app.amisles.hanime.domain.model.WatchHistory
 import app.amisles.hanime.domain.model.WatchLaterVideo
 import app.amisles.hanime.domain.model.WeeklyReportStats
+import app.amisles.hanime.domain.model.isAuthorBlocked
+import app.amisles.hanime.domain.model.withoutBlockedAuthors
 import app.amisles.hanime.core.common.AppFeatures
 import app.amisles.hanime.core.ui.R
 import app.amisles.hanime.core.ui.components.Banner
@@ -84,6 +86,7 @@ import app.amisles.hanime.core.ui.theme.LocalHomeSectionConfig
 import app.amisles.hanime.core.ui.theme.ResponsiveContent
 import app.amisles.hanime.core.ui.theme.WindowWidthSizeClass
 import app.amisles.hanime.core.ui.theme.currentWindowSizeInfo
+import app.amisles.hanime.core.ui.theme.rememberBlockedAuthors
 import app.amisles.hanime.core.ui.model.categories
 import app.amisles.hanime.core.ui.model.homeSectionTitleResMap
 import app.amisles.hanime.core.ui.theme.LocalUiConfig
@@ -177,13 +180,29 @@ fun HomeScreen(
         if (solvedTick > 0) viewModel.loadHomeData()
     }
 
+    // 屏蔽规则只作用于发现流：继续观看与稍后观看是本机已存内容，照旧显示
+    val blockedAuthors = rememberBlockedAuthors()
+    val visibleSections = remember(sections, blockedAuthors) {
+        if (blockedAuthors.isEmpty()) {
+            sections
+        } else {
+            sections.mapNotNull { section ->
+                val kept = section.videos.withoutBlockedAuthors(blockedAuthors)
+                if (kept.isEmpty()) null else section.copy(videos = kept)
+            }
+        }
+    }
+    val visibleBanner = remember(banner, blockedAuthors) {
+        banner?.takeIf { !isAuthorBlocked(it.author, blockedAuthors) }
+    }
+
     HomeScreenContent(
-        sections = sections,
+        sections = visibleSections,
         continueWatching = continueWatching,
         watchLater = watchLater,
         weeklyReport = weeklyReport,
         weeklyReportVisible = weeklyReportVisible,
-        banner = banner,
+        banner = visibleBanner,
         isLoading = isLoading,
         isRefreshing = isRefreshing,
         error = error,

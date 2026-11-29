@@ -72,6 +72,8 @@ import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 import app.amisles.hanime.core.ui.theme.LocalUiConfig
 import app.amisles.hanime.core.ui.theme.ResponsiveContent
 import app.amisles.hanime.core.ui.theme.currentWindowSizeInfo
+import app.amisles.hanime.core.ui.theme.rememberBlockedAuthors
+import app.amisles.hanime.core.ui.util.AuthorBlockRequests
 import app.amisles.hanime.domain.preferences.RelatedLayoutMode
 import app.amisles.hanime.domain.model.StartDownloadResult
 import app.amisles.hanime.feature.detail.components.DetailDownloadDialog
@@ -83,6 +85,7 @@ import app.amisles.hanime.feature.detail.components.TabletDetailSkeleton
 import app.amisles.hanime.feature.detail.components.UpNextCard
 import app.amisles.hanime.feature.detail.components.VideoUnavailableHint
 import app.amisles.hanime.domain.model.HanimeVideo
+import app.amisles.hanime.domain.model.withoutBlockedAuthors
 import app.amisles.hanime.feature.detail.util.pickInitialSourceUrl
 import app.amisles.hanime.feature.detail.util.shareVideo
 import kotlinx.coroutines.currentCoroutineContext
@@ -114,6 +117,11 @@ fun DetailScreen(
     // 评论域独立 VM。用 key 区分，避免与其它页面的 CommentViewModel 冲突。
     val commentVm: CommentViewModel = hiltViewModel(key = "comment")
     val videoDetail by viewModel.videoDetail.collectAsStateWithLifecycle()
+    val blockedAuthors = rememberBlockedAuthors()
+    // 相关推荐在详情页出现两处（简介页列表、全屏右侧面板），统一在这里过滤后下发
+    val visibleRelatedVideos = remember(videoDetail?.relatedVideos, blockedAuthors) {
+        videoDetail?.relatedVideos.orEmpty().withoutBlockedAuthors(blockedAuthors)
+    }
     val error by viewModel.error.collectAsStateWithLifecycle()
     // 评论域的调用上下文：csrfToken 与 videoId 都来自视频域，按需构造后传给评论 VM。
     val commentCtx: () -> CommentContext = {
@@ -323,7 +331,7 @@ fun DetailScreen(
         if (autoPlayNext) {
             val next = nextEpisodeOf(
                 playlist = videoDetail?.playlist,
-                relatedVideos = videoDetail?.relatedVideos.orEmpty(),
+                relatedVideos = visibleRelatedVideos,
                 currentVideoId = viewModel.videoId,
                 currentVideoUrl = videoUrl.orEmpty(),
                 allowRelated = autoPlayRelated
@@ -478,7 +486,8 @@ fun DetailScreen(
         comment = commentState,
         isLogin = isLogin,
         relatedGrid = relatedGrid,
-        relatedColumns = relatedColumns
+        relatedColumns = relatedColumns,
+        relatedVideos = visibleRelatedVideos
     )
     val restActions = DetailRestActions(
         onTabSelected = selectTab,
@@ -508,6 +517,7 @@ fun DetailScreen(
         onTagClick = onTagClick,
         onAuthorClick = onAuthorClick,
         onAuthorPageClick = onAuthorPageClick,
+        onBlockAuthor = { author -> AuthorBlockRequests.request(author) },
         onVideoClick = onVideoClick,
         onVideoLongClick = onVideoLongClick,
         onLoadComments = { force -> commentVm.loadComments(force = force) },

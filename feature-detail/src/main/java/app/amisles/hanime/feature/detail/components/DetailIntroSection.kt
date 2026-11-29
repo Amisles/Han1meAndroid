@@ -15,7 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.WatchLater
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +54,7 @@ internal fun DetailIntroSection(
     onTagClick: (String) -> Unit,
     onAuthorClick: (String) -> Unit,
     onAuthorPageClick: (String) -> Unit,
+    onBlockAuthor: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
@@ -102,7 +106,18 @@ internal fun DetailIntroSection(
                     )
                 }
 
-                // 右侧：订阅按钮（作者 ID 可解析时展示）
+                // 右侧：屏蔽该视频的作者，再是订阅按钮（作者 ID 可解析时展示）
+                IconButton(
+                    onClick = onBlockAuthor,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Block,
+                        contentDescription = stringResource(R.string.block_author_action, detail.author),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
                 if (detail.subscribeArtistId.isNotEmpty()) {
                     SubscribeButton(
                         isSubscribed = isSubscribed,

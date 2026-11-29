@@ -167,6 +167,7 @@ class BackupJsonCodec @Inject constructor(
         s.downloadStoragePath?.let { put("downloadStoragePath", it) }
         s.searchLayoutMode?.let { put("searchLayoutMode", it) }
         s.playerLayout?.let { put("playerLayout", it) }
+        s.blockedAuthors?.let { put("blockedAuthors", JSONArray(it)) }
     }.toString()
 
     fun parseSettings(o: JSONObject): BackupSettings = BackupSettings(
@@ -189,7 +190,10 @@ class BackupJsonCodec @Inject constructor(
         subscriptionReminder = o.booleanOrNull("subscriptionReminder"),
         downloadStoragePath = o.stringOrNull("downloadStoragePath"),
         searchLayoutMode = o.stringOrNull("searchLayoutMode"),
-        playerLayout = o.stringOrNull("playerLayout")
+        playerLayout = o.stringOrNull("playerLayout"),
+        blockedAuthors = o.optJSONArray("blockedAuthors")?.let { arr ->
+            (0 until arr.length()).map { arr.optString(it, "") }.filter { it.isNotEmpty() }
+        }
     )
 
     private fun parseFavorites(raw: String?): List<FavoriteVideo> =

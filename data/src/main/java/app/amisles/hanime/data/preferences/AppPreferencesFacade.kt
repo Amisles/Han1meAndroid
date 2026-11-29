@@ -3,6 +3,7 @@ package app.amisles.hanime.data.preferences
 import app.amisles.hanime.domain.preferences.AppPreferences
 import app.amisles.hanime.domain.preferences.UiHintStore
 import app.amisles.hanime.domain.repository.AppearanceSettings
+import app.amisles.hanime.domain.repository.ContentFilterSettings
 import app.amisles.hanime.domain.repository.PlayerSettings
 import app.amisles.hanime.domain.repository.ReadingSettings
 import app.amisles.hanime.domain.repository.SiteSettings
@@ -19,7 +20,8 @@ class AppPreferencesFacade @Inject constructor(
     PlayerSettings by settings,
     ReadingSettings by settings,
     SiteSettings by settings,
-    AppearanceSettings by settings {
+    AppearanceSettings by settings,
+    ContentFilterSettings by settings {
 
     override val loginStateFlow: StateFlow<Boolean> = session.loginStateFlow
     override val activeLoginStateFlow: StateFlow<Boolean> = session.activeLoginStateFlow

@@ -59,6 +59,7 @@ import app.amisles.hanime.navigation.NAV_TRANSITION_EXIT_DURATION_MS
 import app.amisles.hanime.navigation.baseRoute
 import app.amisles.hanime.navigation.navigateToSearch
 import app.amisles.hanime.navigation.navigateToTab
+import app.amisles.hanime.ui.components.AuthorBlockHost
 import app.amisles.hanime.ui.components.BottomNav
 import app.amisles.hanime.ui.components.NavRail
 import app.amisles.hanime.ui.components.VideoQuickActionsHost
@@ -233,6 +234,8 @@ fun HanimeApp(
             },
             viewModel = quickActionsVm
         )
+
+        AuthorBlockHost()
 
         ProfileDrawerHost(
             open = profileOpen,

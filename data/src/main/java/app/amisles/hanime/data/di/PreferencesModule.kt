@@ -8,6 +8,7 @@ import app.amisles.hanime.domain.preferences.AppPreferences
 import app.amisles.hanime.domain.preferences.UiHintStore
 import app.amisles.hanime.domain.repository.AppLockSettings
 import app.amisles.hanime.domain.repository.AppearanceSettings
+import app.amisles.hanime.domain.repository.ContentFilterSettings
 import app.amisles.hanime.domain.repository.CrashSettings
 import app.amisles.hanime.domain.repository.DiagnosticsRepository
 import app.amisles.hanime.domain.repository.DownloadSettings
@@ -58,6 +59,10 @@ object PreferencesModule {
     @Provides
     @Singleton
     fun provideReadingSettings(store: SettingsStore): ReadingSettings = store
+
+    @Provides
+    @Singleton
+    fun provideContentFilterSettings(store: SettingsStore): ContentFilterSettings = store
 
     @Provides
     @Singleton

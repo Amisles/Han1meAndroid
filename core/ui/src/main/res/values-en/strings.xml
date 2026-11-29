@@ -665,6 +665,20 @@
     <string name="settings_cloudflare_verify_summary">Complete it manually when the site asks</string>
     <string name="settings_cloudflare_verify_no_host">Invalid site address, please set it in settings first</string>
 
+    <!-- 屏蔽作者：长按卡片与详情页的入口、撤销窗口、设置页管理 -->
+    <string name="block_author_action">Block this author “%1$s”</string>
+    <string name="author_block_pending">Blocked “%1$s”. Applies in %2$d s</string>
+    <string name="author_block_confirm">Apply now</string>
+    <string name="author_block_undo">Undo</string>
+    <string name="author_block_done">Blocked author “%1$s”</string>
+    <string name="settings_blocked_authors">Blocked authors</string>
+    <string name="settings_blocked_authors_none">No blocked authors</string>
+    <string name="settings_blocked_authors_summary">%1$d blocked</string>
+    <string name="blocked_authors_empty">No authors blocked yet</string>
+    <string name="blocked_authors_hint">Blocked authors no longer appear on Home, in search results or in related videos. Long-press a video card to block its author.</string>
+    <string name="blocked_authors_remove">Unblock</string>
+    <string name="blocked_authors_removed">Unblocked “%1$s”</string>
+
     <!-- Customize UI -->
     <string name="settings_customize_ui">Customize UI</string>
     <string name="settings_customize_ui_summary">Adjust card size, image size and text size</string>

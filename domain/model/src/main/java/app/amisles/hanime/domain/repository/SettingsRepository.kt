@@ -15,7 +15,8 @@ interface SettingsRepository :
     DownloadSettings,
     SiteSettings,
     AppearanceSettings,
-    ReadingSettings {
+    ReadingSettings,
+    ContentFilterSettings {
 
     /** 已提示过的崩溃记录文件名；为空表示尚未提示过任何崩溃。 */
     val acknowledgedCrashFile: String

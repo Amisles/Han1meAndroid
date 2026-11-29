@@ -63,7 +63,9 @@ internal data class DetailRestState(
     val comment: CommentUiState,
     val isLogin: Boolean,
     val relatedGrid: Boolean,
-    val relatedColumns: Int
+    val relatedColumns: Int,
+    /** 已按屏蔽规则过滤的相关推荐；由页面传入，避免每个区块各自读一遍偏好。 */
+    val relatedVideos: List<HanimeVideo>
 )
 
 /** 「其余组件」的交互回调；依赖页面级状态的判断由 DetailScreen 实现后传入，组件层只负责触发。 */
@@ -78,6 +80,7 @@ internal data class DetailRestActions(
     val onTagClick: (String) -> Unit,
     val onAuthorClick: (String) -> Unit,
     val onAuthorPageClick: (String) -> Unit,
+    val onBlockAuthor: (String) -> Unit,
     val onVideoClick: (String) -> Unit,
     val onLoadComments: (force: Boolean) -> Unit,
     val onLoadMoreComments: () -> Unit,
@@ -104,7 +107,7 @@ internal fun LazyListScope.detailRestItems(
     item(key = "detail_tab_block") {
         DetailTabBlock(detail = detail, state = state, actions = actions)
     }
-    detailRelatedItems(detail, state, actions)
+    detailRelatedItems(state, actions)
     detailSwipeSpacer(state, actions)
 }
 
@@ -128,7 +131,7 @@ internal fun LazyListScope.detailRestContentItems(
             DetailTabContent(detail = detail, state = state, actions = actions)
         }
     }
-    detailRelatedItems(detail, state, actions)
+    detailRelatedItems(state, actions)
     detailSwipeSpacer(state, actions)
 }
 
@@ -150,12 +153,11 @@ private fun LazyListScope.detailSwipeSpacer(state: DetailRestState, actions: Det
 }
 
 private fun LazyListScope.detailRelatedItems(
-    detail: VideoDetail,
     state: DetailRestState,
     actions: DetailRestActions
 ) {
     if (state.selectedTab == 0) {
-        val related = detail.relatedVideos.distinctBy { it.id }
+        val related = state.relatedVideos.distinctBy { it.id }
         if (state.relatedGrid) {
             val columns = state.relatedColumns
             related.chunked(columns).forEachIndexed { rowIndex, row ->
@@ -325,7 +327,8 @@ private fun DetailIntroPage(
             onShareClick = actions.onShareClick,
             onTagClick = actions.onTagClick,
             onAuthorClick = actions.onAuthorClick,
-            onAuthorPageClick = actions.onAuthorPageClick
+            onAuthorPageClick = actions.onAuthorPageClick,
+            onBlockAuthor = { actions.onBlockAuthor(detail.author) }
         )
 
         val playlist = detail.playlist

@@ -75,6 +75,7 @@ import androidx.compose.material.icons.filled.Layers
 import app.amisles.hanime.domain.preferences.ThemeMode
 import app.amisles.hanime.core.ui.util.AppSnackbar
 import app.amisles.hanime.core.ui.components.ScreenHeader
+import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 import app.amisles.hanime.core.ui.R
 import app.amisles.hanime.domain.repository.SettingsRepository
 import app.amisles.hanime.core.ui.components.SettingsGroupCard
@@ -83,6 +84,7 @@ import app.amisles.hanime.core.ui.components.SettingsSwitchRow
 import app.amisles.hanime.core.ui.components.SettingsNavRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wallpaper
@@ -194,7 +196,9 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val appPrefs = LocalAppPreferences.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val blockedAuthors by appPrefs.blockedAuthorsFlow.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -422,6 +426,20 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.settings_app_lock_summary),
                     checked = uiState.appLockEnabled,
                     onCheckedChange = { showAppLockDialog = true }
+                )
+                SettingsGroupDivider()
+                SettingsNavRow(
+                    icon = Icons.Outlined.Block,
+                    title = stringResource(R.string.settings_blocked_authors),
+                    subtitle = if (blockedAuthors.isEmpty()) {
+                        stringResource(R.string.settings_blocked_authors_none)
+                    } else {
+                        stringResource(
+                            R.string.settings_blocked_authors_summary,
+                            blockedAuthors.size
+                        )
+                    },
+                    onClick = { onNavigate("blockedAuthors") }
                 )
             }
 

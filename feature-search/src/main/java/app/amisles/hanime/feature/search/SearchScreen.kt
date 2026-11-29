@@ -47,8 +47,10 @@ import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 import app.amisles.hanime.core.ui.theme.ResponsiveContent
 import app.amisles.hanime.core.ui.theme.WindowWidthSizeClass
 import app.amisles.hanime.core.ui.theme.currentWindowSizeInfo
+import app.amisles.hanime.core.ui.theme.rememberBlockedAuthors
 import app.amisles.hanime.core.ui.model.categories
 import app.amisles.hanime.domain.model.HanimeVideo
+import app.amisles.hanime.domain.model.withoutBlockedAuthors
 import app.amisles.hanime.core.ui.theme.PageLayoutResolver
 import app.amisles.hanime.domain.preferences.PageLayoutKey
 import app.amisles.hanime.domain.preferences.PageLayoutMode
@@ -74,6 +76,11 @@ fun SearchScreen(
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val query = uiState.query
     val videos = uiState.videos
+    val blockedAuthors = rememberBlockedAuthors()
+    // 只过滤展示层：分页推进与「已在底部」判定仍读原始结果，否则整页被屏蔽时会误判成没有下一页
+    val visibleVideos = remember(videos, blockedAuthors) {
+        videos.withoutBlockedAuthors(blockedAuthors)
+    }
     val isLoading = uiState.isLoading
     val isLoadingMore = uiState.isLoadingMore
     val hasMore = uiState.hasMore
@@ -419,7 +426,7 @@ fun SearchScreen(
                     }
                 }
             }
-        } else if (videos.isEmpty()) {
+        } else if (visibleVideos.isEmpty()) {
             SearchRelaxHints(
                 genreLabel = genreValue?.let { value ->
                     categories.firstOrNull { it.apiValue == value || it.label == value }?.label ?: value
@@ -445,7 +452,7 @@ fun SearchScreen(
             )
         } else {
             SearchResultList(
-                videos = videos,
+                videos = visibleVideos,
                 isGridMode = isGridMode,
                 isLoadingMore = isLoadingMore,
                 loadMoreError = loadMoreError,

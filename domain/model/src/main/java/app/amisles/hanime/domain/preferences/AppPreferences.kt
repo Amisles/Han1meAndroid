@@ -2,6 +2,7 @@ package app.amisles.hanime.domain.preferences
 
 import app.amisles.hanime.domain.remote.VideoAntiHotlink
 import app.amisles.hanime.domain.repository.AppearanceSettings
+import app.amisles.hanime.domain.repository.ContentFilterSettings
 import app.amisles.hanime.domain.repository.PlayerSettings
 import app.amisles.hanime.domain.repository.ReadingSettings
 import app.amisles.hanime.domain.repository.SiteSettings
@@ -14,7 +15,12 @@ import kotlinx.coroutines.flow.StateFlow
  * 会话状态来自独立的 [app.amisles.hanime.domain.repository.SessionRepository]，
  * 因此仍由实现类组合，而不是把凭据塞进设置存储。
  */
-interface AppPreferences : PlayerSettings, ReadingSettings, SiteSettings, AppearanceSettings {
+interface AppPreferences :
+    PlayerSettings,
+    ReadingSettings,
+    SiteSettings,
+    AppearanceSettings,
+    ContentFilterSettings {
 
     val loginStateFlow: StateFlow<Boolean>
     val activeLoginStateFlow: StateFlow<Boolean>

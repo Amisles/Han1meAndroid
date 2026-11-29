@@ -51,6 +51,7 @@ internal object PreferenceKeys {
     const val SUBSCRIPTION_SEEN_IDS = "subscription_seen_video_ids"
     const val WATCH_STATS_ENABLED = "watch_stats_enabled"
     const val SUBSCRIPTIONS_HIDE_WATCHED = "subscriptions_hide_watched"
+    const val BLOCKED_AUTHORS = "blocked_authors"
     const val WEEKLY_REPORT_DISMISSED = "weekly_report_dismissed_week"
     const val SEARCH_LAYOUT_MODE = "search_layout_mode"
     const val PAGE_LAYOUT_PREFIX = "page_layout_"

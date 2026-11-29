@@ -37,6 +37,7 @@ import app.amisles.hanime.feature.search.SearchScreen
 import app.amisles.hanime.feature.settings.AboutScreen
 import app.amisles.hanime.feature.settings.AuthorScreen
 import app.amisles.hanime.feature.settings.BackupScreen
+import app.amisles.hanime.feature.settings.BlockedAuthorsScreen
 import app.amisles.hanime.feature.settings.CrashLogScreen
 import app.amisles.hanime.feature.settings.CustomizeScreen
 import app.amisles.hanime.feature.settings.DiagnosticsScreen
@@ -443,6 +444,7 @@ internal fun HanimeNavGraph(
                         "launcherIcon" -> navController.navigate("launcherIcon")
                         "backup" -> navController.navigate("backup")
                         "crashLog" -> navController.navigate("crashLog")
+                        "blockedAuthors" -> navController.navigate("blockedAuthors")
                     }
                 },
                 openBaseUrlEditor = backStackEntry.arguments?.getBoolean("openBaseUrl") ?: false
@@ -455,6 +457,11 @@ internal fun HanimeNavGraph(
         }
         composable("crashLog") {
             CrashLogScreen(
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+        composable("blockedAuthors") {
+            BlockedAuthorsScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }

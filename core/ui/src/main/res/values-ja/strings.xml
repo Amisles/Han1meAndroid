@@ -682,6 +682,20 @@
     <string name="settings_cloudflare_verify_summary">サイトから要求されたらここで手動認証</string>
     <string name="settings_cloudflare_verify_no_host">サイトの URL が無効です。設定で登録してください</string>
 
+    <!-- 屏蔽作者：长按卡片与详情页的入口、撤销窗口、设置页管理 -->
+    <string name="block_author_action">「%1$s」をブロック</string>
+    <string name="author_block_pending">「%1$s」をブロックしました。%2$d 秒後に反映されます</string>
+    <string name="author_block_confirm">今すぐ反映</string>
+    <string name="author_block_undo">取り消す</string>
+    <string name="author_block_done">作者「%1$s」をブロックしました</string>
+    <string name="settings_blocked_authors">ブロックした作者</string>
+    <string name="settings_blocked_authors_none">ブロックした作者はいません</string>
+    <string name="settings_blocked_authors_summary">%1$d 人をブロック中</string>
+    <string name="blocked_authors_empty">まだ作者をブロックしていません</string>
+    <string name="blocked_authors_hint">ブロックした作者の作品は、ホーム・検索・関連動画に表示されません。動画カードを長押しすると作者をブロックできます。</string>
+    <string name="blocked_authors_remove">解除</string>
+    <string name="blocked_authors_removed">「%1$s」のブロックを解除しました</string>
+
     <!-- Customize UI -->
     <string name="settings_customize_ui">UIカスタマイズ</string>
     <string name="settings_customize_ui_summary">カード・画像サイズと文字サイズを調整</string>

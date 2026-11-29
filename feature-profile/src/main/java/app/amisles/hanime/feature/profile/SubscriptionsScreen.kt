@@ -55,6 +55,7 @@ import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 import app.amisles.hanime.core.ui.theme.PageLayoutResolver
 import app.amisles.hanime.core.ui.theme.WindowWidthSizeClass
 import app.amisles.hanime.core.ui.theme.currentWindowSizeInfo
+import app.amisles.hanime.core.ui.theme.rememberBlockedAuthors
 import app.amisles.hanime.domain.preferences.PageLayoutKey
 import app.amisles.hanime.domain.preferences.PageLayoutMode
 import app.amisles.hanime.core.ui.R
@@ -63,6 +64,7 @@ import app.amisles.hanime.core.ui.components.PrivacyAwareAsyncImage
 import app.amisles.hanime.core.ui.components.RefreshableContent
 import app.amisles.hanime.core.ui.components.VideoListItem
 import app.amisles.hanime.domain.model.HanimeVideo
+import app.amisles.hanime.domain.model.withoutBlockedAuthors
 import coil3.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -96,7 +98,9 @@ fun SubscriptionsScreen(
     )
     val hideWatched by appPrefs.subscriptionsHideWatchedFlow.collectAsStateWithLifecycle()
     val watchedIds = LocalVideoLocalState.current.watched
-    val visibleVideos = if (hideWatched) videos.filter { it.id !in watchedIds } else videos
+    val blockedAuthors = rememberBlockedAuthors()
+    val unwatched = if (hideWatched) videos.filter { it.id !in watchedIds } else videos
+    val visibleVideos = unwatched.withoutBlockedAuthors(blockedAuthors)
 
     LaunchedEffect(Unit) {
         if (isLogin) viewModel.load(initialQuery)

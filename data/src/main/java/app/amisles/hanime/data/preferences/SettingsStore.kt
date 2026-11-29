@@ -4,6 +4,7 @@ import android.net.Uri
 import app.amisles.hanime.core.common.util.LocaleHelper
 import app.amisles.hanime.domain.model.ComicReadMode
 import app.amisles.hanime.domain.model.SubtitleLang
+import app.amisles.hanime.domain.model.normalizeAuthorName
 import app.amisles.hanime.domain.preferences.PageLayoutKey
 import app.amisles.hanime.domain.preferences.PageLayoutMode
 import app.amisles.hanime.domain.preferences.PageLayoutModes
@@ -158,6 +159,9 @@ class SettingsStore @Inject constructor(
     private val _comicReaderBlackFlow = MutableStateFlow(false)
     override val comicReaderBlackFlow: StateFlow<Boolean> = _comicReaderBlackFlow.asStateFlow()
 
+    private val _blockedAuthorsFlow = MutableStateFlow<Set<String>>(emptySet())
+    override val blockedAuthorsFlow: StateFlow<Set<String>> = _blockedAuthorsFlow.asStateFlow()
+
     private val _skippedUpdateVersionFlow = MutableStateFlow("")
     override val skippedVersionFlow: StateFlow<String> = _skippedUpdateVersionFlow.asStateFlow()
 
@@ -240,6 +244,12 @@ class SettingsStore @Inject constructor(
         _comicReadModeFlow.value = ComicReadMode.entries
             .firstOrNull { it.name == storage.readString(PreferenceKeys.COMIC_READ_MODE, null) }
         _comicReaderBlackFlow.value = storage.readBoolean(PreferenceKeys.COMIC_READER_BLACK, false)
+        _blockedAuthorsFlow.value = storage.readString(PreferenceKeys.BLOCKED_AUTHORS, "")
+            .orEmpty()
+            .split('\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
         _skippedUpdateVersionFlow.value =
             storage.readString(PreferenceKeys.SKIPPED_UPDATE_VERSION, "").orEmpty()
         _autoCheckUpdateFlow.value = storage.readBoolean(PreferenceKeys.AUTO_CHECK_UPDATE, true)
@@ -602,6 +612,40 @@ class SettingsStore @Inject constructor(
     override fun setWeeklyReportDismissedWeek(weekKey: String) {
         storage.write { putString(PreferenceKeys.WEEKLY_REPORT_DISMISSED, weekKey) }
         _weeklyReportDismissedWeek.value = weekKey
+    }
+
+    override fun blockAuthor(author: String) {
+        val name = author.trim()
+        if (name.isEmpty()) return
+        val current = _blockedAuthorsFlow.value
+        val key = normalizeAuthorName(name)
+        if (current.any { normalizeAuthorName(it) == key }) return
+        persistBlockedAuthors(current + name)
+    }
+
+    override fun unblockAuthor(author: String) {
+        val key = normalizeAuthorName(author)
+        val current = _blockedAuthorsFlow.value
+        val next = current.filterNot { normalizeAuthorName(it) == key }.toSet()
+        if (next.size == current.size) return
+        persistBlockedAuthors(next)
+    }
+
+    override fun setBlockedAuthors(authors: Set<String>) {
+        val next = authors.map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { normalizeAuthorName(it) }
+            .toSet()
+        persistBlockedAuthors(next)
+    }
+
+    /**
+     * 落盘顺序固定：设置页按同一份数据渲染，若每次写入都换顺序，列表会在增删后自行跳动。
+     */
+    private fun persistBlockedAuthors(authors: Set<String>) {
+        val ordered = authors.sorted()
+        storage.write { putString(PreferenceKeys.BLOCKED_AUTHORS, ordered.joinToString("\n")) }
+        _blockedAuthorsFlow.value = ordered.toSet()
     }
 
     private fun readPageLayoutModes(): PageLayoutModes {

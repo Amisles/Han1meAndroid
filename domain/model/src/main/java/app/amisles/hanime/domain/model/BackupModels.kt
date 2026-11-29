@@ -43,7 +43,9 @@ data class BackupSettings(
     val downloadStoragePath: String? = null,
     /** 播放器布局原文，由调用方按 PlayerLayoutCodec 解析。 */
     val playerLayout: String? = null,
-    val searchLayoutMode: String? = null
+    val searchLayoutMode: String? = null,
+    /** 屏蔽的作者名；空列表与缺省都表示没有规则。 */
+    val blockedAuthors: List<String>? = null
 )
 
 /** 解析后的备份内容。 */
