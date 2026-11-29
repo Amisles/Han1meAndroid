@@ -921,6 +921,21 @@
   <string name="player_subtitle">字幕</string>
   <string name="player_subtitle_simplified">簡体字</string>
   <string name="player_subtitle_traditional">繁体字</string>
+    <!-- A-B 循环 / 逐帧 / 帧截图：播放器会话级操作 -->
+    <string name="player_ab_loop">A-B ループ</string>
+    <string name="player_ab_set_start">A 点を設定</string>
+    <string name="player_ab_start_value">A %1$s</string>
+    <string name="player_ab_set_end">B 点を設定</string>
+    <string name="player_ab_end_value">B %1$s</string>
+    <string name="player_ab_clear">解除</string>
+    <string name="player_ab_end_before_start">B 点は A 点より後にしてください</string>
+    <string name="player_ab_started">A-B ループ：%1$s - %2$s</string>
+    <string name="cd_step_back">前のフレーム</string>
+    <string name="cd_step_forward">次のフレーム</string>
+    <string name="player_capture_frame">現在のフレームを保存</string>
+    <string name="player_capture_saved">フレームを保存しました</string>
+    <string name="player_capture_failed">保存に失敗しました</string>
+
     <string name="player_resize_mode">画面比率</string>
     <string name="player_resize_fit">フィット</string>
     <string name="player_resize_crop">クロップ</string>

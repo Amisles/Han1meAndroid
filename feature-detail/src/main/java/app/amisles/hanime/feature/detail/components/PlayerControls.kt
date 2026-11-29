@@ -21,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeMute
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Fullscreen
@@ -134,7 +136,13 @@ internal fun BoxScope.PlayerControls(
     onSleepTimerChange: (PlayerSleepTimer) -> Unit,
     onResizeModeChange: (PlayerResizeMode) -> Unit,
     onBuildPipParams: () -> PictureInPictureParams,
-    onEditLayout: () -> Unit
+    onEditLayout: () -> Unit,
+    abLoop: PlayerAbLoop = PlayerAbLoop(),
+    onSetAbStart: () -> Unit = {},
+    onSetAbEnd: () -> Unit = {},
+    onClearAbLoop: () -> Unit = {},
+    onStepFrame: (Boolean) -> Unit = {},
+    onCaptureFrame: (() -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
@@ -151,21 +159,40 @@ internal fun BoxScope.PlayerControls(
             )
     )
 
+    // 暂停时才出现逐帧按钮：播放中按帧步进没有意义，也不该常驻挡住画面中心
     if (layout.showCenterPlayButton && !isPlaying && !isBuffering && isReady && playbackError == null) {
-        IconButton(
-            onClick = {
-                onMarkControlTap()
-                onTogglePlayPause()
-            },
-            modifier = Modifier
-                .size(48.dp)
-                .align(Alignment.Center)
+        Row(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = stringResource(R.string.cd_play),
-                tint = Color.White,
-                modifier = Modifier.size(36.dp)
+            FrameStepButton(
+                forward = false,
+                onClick = {
+                    onMarkControlTap()
+                    onStepFrame(false)
+                }
+            )
+            IconButton(
+                onClick = {
+                    onMarkControlTap()
+                    onTogglePlayPause()
+                },
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = stringResource(R.string.cd_play),
+                    tint = Color.White,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+            FrameStepButton(
+                forward = true,
+                onClick = {
+                    onMarkControlTap()
+                    onStepFrame(true)
+                }
             )
         }
     }
@@ -583,6 +610,41 @@ internal fun BoxScope.PlayerControls(
                     }
                 )
 
+                AbLoopMenu(
+                    loop = abLoop,
+                    onSetStart = {
+                        onSetAbStart()
+                        onShowMoreMenuChange(false)
+                    },
+                    onSetEnd = {
+                        onSetAbEnd()
+                        onShowMoreMenuChange(false)
+                    },
+                    onClear = {
+                        onClearAbLoop()
+                        onShowMoreMenuChange(false)
+                    }
+                )
+
+                if (onCaptureFrame != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.player_capture_frame),
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        onClick = {
+                            onShowMoreMenuChange(false)
+                            onCaptureFrame()
+                        },
+                        modifier = Modifier.height(40.dp)
+                    )
+                }
+
                 if (layout.showSleepTimer) {
                     SleepTimerMenu(
                         timer = sleepTimer,
@@ -667,6 +729,70 @@ internal fun BoxScope.PlayerControls(
                 onSourceSelected = { onSwitchQuality(it, true) },
                 onControlTap = { onMarkControlTap() }
             )
+        )
+    }
+}
+
+@Composable
+private fun AbLoopMenu(
+    loop: PlayerAbLoop,
+    onSetStart: () -> Unit,
+    onSetEnd: () -> Unit,
+    onClear: () -> Unit
+) {
+    MenuSection(
+        label = stringResource(R.string.player_ab_loop),
+        trailing = if (loop.active) {
+            formatTime(loop.startMs) + " - " + formatTime(loop.endMs)
+        } else {
+            null
+        }
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(top = 6.dp)
+        ) {
+            MenuChip(
+                label = if (loop.hasStart) {
+                    stringResource(R.string.player_ab_start_value, formatTime(loop.startMs))
+                } else {
+                    stringResource(R.string.player_ab_set_start)
+                },
+                selected = loop.hasStart,
+                onClick = onSetStart
+            )
+            if (loop.hasStart) {
+                MenuChip(
+                    label = if (loop.active) {
+                        stringResource(R.string.player_ab_end_value, formatTime(loop.endMs))
+                    } else {
+                        stringResource(R.string.player_ab_set_end)
+                    },
+                    selected = loop.active,
+                    onClick = onSetEnd
+                )
+            }
+            if (loop.hasStart) {
+                MenuChip(
+                    label = stringResource(R.string.player_ab_clear),
+                    selected = false,
+                    onClick = onClear
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FrameStepButton(forward: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
+        Icon(
+            imageVector = if (forward) Icons.Default.ChevronRight else Icons.Default.ChevronLeft,
+            contentDescription = stringResource(
+                if (forward) R.string.cd_step_forward else R.string.cd_step_back
+            ),
+            tint = Color.White.copy(alpha = 0.9f),
+            modifier = Modifier.size(32.dp)
         )
     }
 }

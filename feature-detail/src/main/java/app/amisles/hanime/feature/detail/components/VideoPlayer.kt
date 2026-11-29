@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -85,6 +86,7 @@ import app.amisles.hanime.core.ui.R
 import app.amisles.hanime.core.ui.components.LocalPrivacyMode
 import app.amisles.hanime.core.ui.theme.HanimePrimary
 import app.amisles.hanime.core.ui.theme.LocalAppPreferences
+import app.amisles.hanime.core.ui.util.AppSnackbar
 import app.amisles.hanime.domain.model.HanimeVideo
 import app.amisles.hanime.domain.model.VideoSource
 import app.amisles.hanime.domain.preferences.PlayerLayout
@@ -154,6 +156,7 @@ fun VideoPlayer(
     sourceReloadToken: Int = 0
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val activity = remember(context) { context.findActivity() }
     // 退出全屏时恢复的屏幕方向：播放器自己下发的方向锁（全屏锁横屏 / 页面锁竖屏）不能当快照，
     // 否则平板这类设备离场后会被钉在竖屏且不再跟随旋转
@@ -342,6 +345,26 @@ fun VideoPlayer(
     var showPoster by playback.showPoster
     var playbackError by playback.playbackError
     var videoAspect by playback.videoAspect
+
+    // 会话级状态：换片（mediaId 变化）即清空，避免上一部片的 A/B 点把新片卡在同一段
+    var abLoop by remember(mediaId) { mutableStateOf(PlayerAbLoop()) }
+    // 截图要从 PlayerView 自己的 Surface 取像素，ref 不参与重组，故用普通字段的持有者
+    val playerViewRef = remember { PlayerViewRef() }
+    PlayerAbLoopEffect(exoPlayer, abLoop)
+
+    // PixelCopy 只在主线程可用，而这里要把它塞进 () -> Unit 交给菜单回调；lint 看不到
+    // 「点击回调本身就在主线程」这层间接调用，故就地点掉 ThreadConstraint，别删这条豁免。
+    @Suppress("ThreadConstraint")
+    val captureFrame: () -> Unit = {
+        PlayerFrameCapture.capture(playerViewRef.view?.videoSurfaceView) { bitmap ->
+            val saved = bitmap != null && PlayerFrameCapture.save(context, bitmap, mediaTitle)
+            AppSnackbar.show(
+                resources.getString(
+                    if (saved) R.string.player_capture_saved else R.string.player_capture_failed
+                )
+            )
+        }
+    }
 
     val currentResolution = remember(currentSourceUrl, sortedSources) {
         sortedSources.firstOrNull { it.url == currentSourceUrl }?.resolution ?: ""
@@ -740,7 +763,8 @@ fun VideoPlayer(
             playerWidth = playerWidth,
             playerHeight = playerHeight,
             videoZoom = videoZoom,
-            isFullscreen = isFullscreen
+            isFullscreen = isFullscreen,
+            viewRef = playerViewRef
         )
 
         PlayerFeedbackLayer(
@@ -848,6 +872,28 @@ fun VideoPlayer(
                 },
                 onResizeModeChange = { appPrefs.setPlayerResizeMode(it) },
                 onBuildPipParams = { buildPipParams() },
+                abLoop = abLoop,
+                onSetAbStart = {
+                    abLoop = PlayerAbLoop(startMs = exoPlayer.currentPosition)
+                },
+                onSetAbEnd = {
+                    val position = exoPlayer.currentPosition
+                    if (abLoop.hasStart && position - abLoop.startMs >= PlayerAbLoop.MIN_SPAN_MS) {
+                        abLoop = abLoop.copy(endMs = position)
+                        exoPlayer.seekTo(abLoop.startMs)
+                        gestureHint = resources.getString(
+                            R.string.player_ab_started,
+                            formatTime(abLoop.startMs),
+                            formatTime(position)
+                        )
+                    } else {
+                        gestureHint = resources.getString(R.string.player_ab_end_before_start)
+                    }
+                },
+                onClearAbLoop = { abLoop = PlayerAbLoop() },
+                onStepFrame = { forward -> stepFrame(exoPlayer, forward) },
+                // 隐私模式给窗口加了 FLAG_SECURE，取到的画面会是全黑，索性不提供入口
+                onCaptureFrame = if (privacyMode) null else captureFrame,
                 onEditLayout = {
                     markControlTap()
                     layoutDraft = playerLayout

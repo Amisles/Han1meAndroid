@@ -921,6 +921,21 @@
   <string name="player_subtitle">字幕</string>
   <string name="player_subtitle_simplified">簡體字幕</string>
   <string name="player_subtitle_traditional">繁體字幕</string>
+    <!-- A-B 循环 / 逐帧 / 帧截图：播放器会话级操作 -->
+    <string name="player_ab_loop">A-B 循環</string>
+    <string name="player_ab_set_start">設 A 點</string>
+    <string name="player_ab_start_value">A %1$s</string>
+    <string name="player_ab_set_end">設 B 點</string>
+    <string name="player_ab_end_value">B %1$s</string>
+    <string name="player_ab_clear">清除</string>
+    <string name="player_ab_end_before_start">B 點要落在 A 點之後</string>
+    <string name="player_ab_started">A-B 循環：%1$s - %2$s</string>
+    <string name="cd_step_back">上一幀</string>
+    <string name="cd_step_forward">下一幀</string>
+    <string name="player_capture_frame">擷取目前畫面</string>
+    <string name="player_capture_saved">已儲存到相簿</string>
+    <string name="player_capture_failed">擷取失敗，請重試</string>
+
     <string name="player_resize_mode">畫面比例</string>
     <string name="player_resize_fit">適應</string>
     <string name="player_resize_crop">裁切</string>

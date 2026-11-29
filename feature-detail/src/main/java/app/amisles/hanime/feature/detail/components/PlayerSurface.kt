@@ -20,6 +20,11 @@ import androidx.media3.ui.PlayerView
 import app.amisles.hanime.domain.preferences.PlayerResizeMode
 import coil3.compose.AsyncImage
 
+/** 持有 [PlayerView] 实例，供截图从它自己的 Surface 上取当前画面；不参与重组，故用普通字段。 */
+internal class PlayerViewRef {
+    var view: PlayerView? = null
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun BoxScope.PlayerSurface(
@@ -31,7 +36,8 @@ internal fun BoxScope.PlayerSurface(
     playerWidth: Float,
     playerHeight: Float,
     videoZoom: Float,
-    isFullscreen: Boolean
+    isFullscreen: Boolean,
+    viewRef: PlayerViewRef? = null
 ) {
     // 拉伸模式先在视图层把「适应后」的画面按容器比例放大；裁切交给 PlayerView 自己的 zoom，
     // 两套缩放不要叠加，否则裁切模式会被二次放大
@@ -50,8 +56,10 @@ internal fun BoxScope.PlayerSurface(
             PlayerView(ctx).apply {
                 player = exoPlayer
                 useController = false
+                viewRef?.view = this
             }
         },
+        onRelease = { viewRef?.view = null },
         update = { view ->
             view.resizeMode = if (resizeMode == PlayerResizeMode.CROP) {
                 AspectRatioFrameLayout.RESIZE_MODE_ZOOM

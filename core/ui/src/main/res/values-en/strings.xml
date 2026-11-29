@@ -921,6 +921,21 @@
   <string name="player_subtitle">Subtitles</string>
   <string name="player_subtitle_simplified">Simplified</string>
   <string name="player_subtitle_traditional">Traditional</string>
+    <!-- A-B 循环 / 逐帧 / 帧截图：播放器会话级操作 -->
+    <string name="player_ab_loop">A-B loop</string>
+    <string name="player_ab_set_start">Set A</string>
+    <string name="player_ab_start_value">A %1$s</string>
+    <string name="player_ab_set_end">Set B</string>
+    <string name="player_ab_end_value">B %1$s</string>
+    <string name="player_ab_clear">Clear</string>
+    <string name="player_ab_end_before_start">Point B must come after point A</string>
+    <string name="player_ab_started">A-B loop: %1$s - %2$s</string>
+    <string name="cd_step_back">Previous frame</string>
+    <string name="cd_step_forward">Next frame</string>
+    <string name="player_capture_frame">Save current frame</string>
+    <string name="player_capture_saved">Frame saved to gallery</string>
+    <string name="player_capture_failed">Capture failed, try again</string>
+
     <string name="player_resize_mode">Aspect</string>
     <string name="player_resize_fit">Fit</string>
     <string name="player_resize_crop">Crop</string>
