@@ -50,6 +50,7 @@ import app.amisles.hanime.core.ui.theme.currentWindowSizeInfo
 import app.amisles.hanime.core.ui.theme.rememberBlockedAuthors
 import app.amisles.hanime.core.ui.model.categories
 import app.amisles.hanime.domain.model.HanimeVideo
+import app.amisles.hanime.domain.model.isAuthorBlocked
 import app.amisles.hanime.domain.model.withoutBlockedAuthors
 import app.amisles.hanime.core.ui.theme.PageLayoutResolver
 import app.amisles.hanime.domain.preferences.PageLayoutKey
@@ -81,6 +82,12 @@ fun SearchScreen(
     val visibleVideos = remember(videos, blockedAuthors) {
         videos.withoutBlockedAuthors(blockedAuthors)
     }
+    // 被规则挡下的条目仍留在结果里：可展开核对，避免「搜过却没有」被当成站点缺内容
+    val hiddenVideos = remember(videos, blockedAuthors) {
+        if (blockedAuthors.isEmpty()) emptyList()
+        else videos.filter { isAuthorBlocked(it.author, blockedAuthors) }
+    }
+    var hiddenExpanded by rememberSaveable { mutableStateOf(false) }
     val isLoading = uiState.isLoading
     val isLoadingMore = uiState.isLoadingMore
     val hasMore = uiState.hasMore
@@ -426,7 +433,7 @@ fun SearchScreen(
                     }
                 }
             }
-        } else if (visibleVideos.isEmpty()) {
+        } else if (visibleVideos.isEmpty() && hiddenVideos.isEmpty()) {
             SearchRelaxHints(
                 genreLabel = genreValue?.let { value ->
                     categories.firstOrNull { it.apiValue == value || it.label == value }?.label ?: value
@@ -453,6 +460,9 @@ fun SearchScreen(
         } else {
             SearchResultList(
                 videos = visibleVideos,
+                hiddenVideos = hiddenVideos,
+                hiddenExpanded = hiddenExpanded,
+                onToggleHidden = { hiddenExpanded = !hiddenExpanded },
                 isGridMode = isGridMode,
                 isLoadingMore = isLoadingMore,
                 loadMoreError = loadMoreError,

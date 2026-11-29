@@ -63,6 +63,12 @@
     <string name="search_result_count">%1$d results</string>
     <string name="search_selected_count">%1$d selected</string>
 
+    <!-- 搜索结果里被屏蔽规则挡下的条目：默认折叠，可展开核对 -->
+    <string name="search_blocked_hidden_count">Hidden by block rules: %1$d</string>
+    <string name="search_blocked_expand">Show</string>
+    <string name="search_blocked_collapse">Hide</string>
+    <string name="search_blocked_section">Blocked content</string>
+
     <!-- Search filters: tags / date / duration -->
     <string name="search_filter_all">All</string>
     <string name="search_filter_clear_all">Clear filters</string>

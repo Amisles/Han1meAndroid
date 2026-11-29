@@ -63,6 +63,12 @@
     <string name="search_result_count">%1$d 個結果</string>
     <string name="search_selected_count">已選擇 %1$d 項</string>
 
+    <!-- 搜索结果里被屏蔽规则挡下的条目：默认折叠，可展开核对 -->
+    <string name="search_blocked_hidden_count">已按封鎖規則隱藏 %1$d 條</string>
+    <string name="search_blocked_expand">展開</string>
+    <string name="search_blocked_collapse">收起</string>
+    <string name="search_blocked_section">已封鎖的內容</string>
+
     <!-- Search filters: tags / date / duration -->
     <string name="search_filter_all">全部</string>
     <string name="search_filter_clear_all">清除篩選</string>
