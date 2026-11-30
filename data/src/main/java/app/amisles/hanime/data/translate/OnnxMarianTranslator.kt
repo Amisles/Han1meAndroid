@@ -72,8 +72,10 @@ class OnnxMarianTranslator @Inject constructor(
     }
 
     private fun greedyTranslate(runtime: Runtime, text: String): String? {
-        val sourceIds = runtime.tokenizer.encode(text)
-        if (sourceIds.isEmpty()) return null
+        val tokens = runtime.tokenizer.encode(text)
+        if (tokens.isEmpty()) return null
+        // Marian 的源端以 </s> 结尾；缺这一位时贪心解码会退化成重复短语。
+        val sourceIds = tokens + EOS_ID.toInt()
         val environment = runtime.environment
         val inputIds = OnnxTensor.createTensor(
             environment,
