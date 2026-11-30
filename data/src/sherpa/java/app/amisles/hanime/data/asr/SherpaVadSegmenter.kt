@@ -9,7 +9,7 @@ import java.io.Closeable
 internal data class SpeechChunk(val startMs: Long, val samples: FloatArray)
 
 /**
- * silero-vad 分句。
+ * silero-vad 流式分句：按 512 样本一窗喂入，边喂边取已完成的句子。
  *
  * 段尾静音取 350ms：动画对白密度高，再长会把两句并成一句；最短语音 250ms 用来滤掉
  * BGM 里的气口与踩点。单段上限 8s，超长独白强制切开，避免字幕一行挂太久。
@@ -33,39 +33,30 @@ internal class SherpaVadSegmenter(modelPath: String) : Closeable {
         )
     )
 
-    fun split(samples: FloatArray): List<SpeechChunk> {
-        val result = ArrayList<SpeechChunk>()
-        var offset = 0
-        while (offset + WINDOW_SIZE <= samples.size) {
-            vad.acceptWaveform(samples.copyOfRange(offset, offset + WINDOW_SIZE))
-            offset += WINDOW_SIZE
-            drain(result)
-        }
-        // 尾巴不足一个窗口时补零：silero 只接受整窗输入，直接喂半窗会被静默丢弃
-        if (offset < samples.size) {
-            val tail = FloatArray(WINDOW_SIZE)
-            samples.copyInto(tail, 0, offset, samples.size)
-            vad.acceptWaveform(tail)
-            drain(result)
-        }
-        vad.flush()
-        drain(result)
-        return result
+    fun accept(window: FloatArray) {
+        vad.acceptWaveform(window)
     }
 
-    private fun drain(into: MutableList<SpeechChunk>) {
+    fun flush() {
+        vad.flush()
+    }
+
+    /** 取走当前已完成的句子；调用方负责在每窗之后立即取，避免堆在 native 侧。 */
+    fun takeSegments(): List<SpeechChunk> {
+        val result = ArrayList<SpeechChunk>()
         while (!vad.empty()) {
             val segment = vad.front()
-            into += SpeechChunk(segment.start * 1000L / SAMPLE_RATE, segment.samples)
+            result += SpeechChunk(segment.start * 1000L / SAMPLE_RATE, segment.samples)
             vad.pop()
         }
+        return result
     }
 
     override fun close() {
         runCatching { vad.release() }
     }
 
-    private companion object {
+    companion object {
         const val WINDOW_SIZE = 512
     }
 }

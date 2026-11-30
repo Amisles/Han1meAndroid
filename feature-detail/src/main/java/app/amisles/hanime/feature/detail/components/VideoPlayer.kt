@@ -88,6 +88,7 @@ import app.amisles.hanime.core.ui.theme.HanimePrimary
 import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 import app.amisles.hanime.core.ui.util.AppSnackbar
 import app.amisles.hanime.domain.model.HanimeVideo
+import app.amisles.hanime.domain.model.SubtitleCue
 import app.amisles.hanime.domain.model.VideoSource
 import app.amisles.hanime.domain.preferences.PlayerLayout
 import app.amisles.hanime.feature.detail.playback.PlaybackSessionBridge
@@ -155,7 +156,12 @@ fun VideoPlayer(
     // 递增即要求换用新的 initialSourceUrl：换字幕语种后直链变了，进度留在原处
     sourceReloadToken: Int = 0,
     // 听译调试入口：非空时「更多」菜单里出现一项，由调用方决定是否提供（受 AppFeatures 控制）
-    onAsrDebug: (() -> Unit)? = null
+    onAsrDebug: (() -> Unit)? = null,
+    // 已缓存的字幕与开关；有字幕时「更多」菜单出现显示 / 隐藏项
+    subtitleCues: List<SubtitleCue> = emptyList(),
+    subtitlesVisible: Boolean = false,
+    onToggleSubtitles: (() -> Unit)? = null,
+    onTranslateSubtitles: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -769,6 +775,15 @@ fun VideoPlayer(
             viewRef = playerViewRef
         )
 
+        SubtitleOverlay(
+            exoPlayer = exoPlayer,
+            cues = subtitleCues,
+            visible = subtitlesVisible && !isInPip && !layoutEditing,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = if (isFullscreen) 72.dp else 46.dp)
+        )
+
         PlayerFeedbackLayer(
             exoPlayer = exoPlayer,
             isLongPressBoost = isLongPressBoost,
@@ -875,6 +890,10 @@ fun VideoPlayer(
                 onResizeModeChange = { appPrefs.setPlayerResizeMode(it) },
                 onBuildPipParams = { buildPipParams() },
                 onAsrDebug = onAsrDebug,
+                hasSubtitles = subtitleCues.isNotEmpty(),
+                subtitlesVisible = subtitlesVisible,
+                onToggleSubtitles = onToggleSubtitles,
+                onTranslateSubtitles = onTranslateSubtitles,
                 abLoop = abLoop,
                 onSetAbStart = {
                     abLoop = PlayerAbLoop(startMs = exoPlayer.currentPosition)

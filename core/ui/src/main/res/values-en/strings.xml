@@ -944,6 +944,14 @@
     <string name="asr_debug_failed">ASR failed, see the logs</string>
     <string name="asr_debug_missing_model">ASR models are missing, follow the paths in the logs</string>
 
+    <string name="player_subtitles_show">Show subtitles</string>
+    <string name="player_subtitles_hide">Hide subtitles</string>
+    <string name="player_subtitles_translate">Translate this video</string>
+    <string name="subtitle_translate_started">Transcribing the whole video; subtitles show up when done</string>
+    <string name="subtitle_translate_done">Subtitles ready: %1$d lines</string>
+    <string name="subtitle_translate_failed">Transcription failed, see the logs</string>
+    <string name="subtitle_translate_missing_model">ASR or translation models missing, follow the paths in the logs</string>
+
     <string name="player_resize_mode">Aspect</string>
     <string name="player_resize_fit">Fit</string>
     <string name="player_resize_crop">Crop</string>

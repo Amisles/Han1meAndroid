@@ -143,7 +143,11 @@ internal fun BoxScope.PlayerControls(
     onClearAbLoop: () -> Unit = {},
     onStepFrame: (Boolean) -> Unit = {},
     onCaptureFrame: (() -> Unit)? = null,
-    onAsrDebug: (() -> Unit)? = null
+    onAsrDebug: (() -> Unit)? = null,
+    hasSubtitles: Boolean = false,
+    subtitlesVisible: Boolean = false,
+    onToggleSubtitles: (() -> Unit)? = null,
+    onTranslateSubtitles: (() -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
@@ -641,6 +645,47 @@ internal fun BoxScope.PlayerControls(
                         onClick = {
                             onShowMoreMenuChange(false)
                             onCaptureFrame()
+                        },
+                        modifier = Modifier.height(40.dp)
+                    )
+                }
+
+                if (onToggleSubtitles != null && hasSubtitles) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(
+                                    if (subtitlesVisible) R.string.player_subtitles_hide
+                                    else R.string.player_subtitles_show
+                                ),
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        onClick = {
+                            onShowMoreMenuChange(false)
+                            onToggleSubtitles()
+                        },
+                        modifier = Modifier.height(40.dp)
+                    )
+                }
+
+                if (onTranslateSubtitles != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.player_subtitles_translate),
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        onClick = {
+                            onShowMoreMenuChange(false)
+                            onTranslateSubtitles()
                         },
                         modifier = Modifier.height(40.dp)
                     )

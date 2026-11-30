@@ -88,6 +88,7 @@ import app.amisles.hanime.feature.detail.components.TabletDetailSkeleton
 import app.amisles.hanime.feature.detail.components.UpNextCard
 import app.amisles.hanime.feature.detail.components.VideoUnavailableHint
 import app.amisles.hanime.domain.model.HanimeVideo
+import app.amisles.hanime.domain.model.SubtitleCue
 import app.amisles.hanime.domain.model.normalizeAuthorName
 import app.amisles.hanime.domain.model.withoutBlockedAuthors
 import app.amisles.hanime.feature.detail.util.pickInitialSourceUrl
@@ -575,6 +576,14 @@ fun DetailScreen(
     } else {
         null
     }
+    val subtitleCues by viewModel.subtitleCues.collectAsStateWithLifecycle()
+    val subtitlesVisible by viewModel.subtitlesVisible.collectAsStateWithLifecycle()
+    val subtitleActions = SubtitleActions(
+        cues = subtitleCues,
+        visible = subtitlesVisible,
+        onToggle = if (subtitleCues.isEmpty()) null else ({ viewModel.toggleSubtitles() }),
+        onTranslate = if (AppFeatures.ASR_DEBUG_ENABLED) ({ viewModel.translateEpisode() }) else null
+    )
 
     if (useTabletUI) {
         // 首帧到首次数据之间（detail 为空且还没有错误）一律走骨架，避免「暂无视频」在加载期闪出来
@@ -629,6 +638,10 @@ fun DetailScreen(
                             onSubtitleLangChange = { viewModel.switchSubtitleLang(it) },
                             sourceReloadToken = sourceReloadToken,
                             onAsrDebug = asrDebugAction,
+                            subtitleCues = subtitleActions.cues,
+                            subtitlesVisible = subtitleActions.visible,
+                            onToggleSubtitles = subtitleActions.onToggle,
+                            onTranslateSubtitles = subtitleActions.onTranslate,
                             modifier = Modifier
                         )
                     }
@@ -727,6 +740,10 @@ fun DetailScreen(
                                 onSubtitleLangChange = { viewModel.switchSubtitleLang(it) },
                                 sourceReloadToken = sourceReloadToken,
                                 onAsrDebug = asrDebugAction,
+                                subtitleCues = subtitleActions.cues,
+                                subtitlesVisible = subtitleActions.visible,
+                                onToggleSubtitles = subtitleActions.onToggle,
+                                onTranslateSubtitles = subtitleActions.onTranslate,
                                 showNavButtons = !isPlayerFullscreen,
                                 modifier = (if (isPlayerFullscreen) Modifier.fillMaxSize() else Modifier)
                                     .graphicsLayer {
@@ -902,3 +919,11 @@ internal fun releasePlayerSafely(player: ExoPlayer) {
         AppLogger.logError("DetailScreen", "释放播放器失败: " + e.message, e)
     }
 }
+
+/** 详情页下发给播放器的字幕状态与动作；无缓存时 [onToggle] 为 null，菜单里只留「翻译本片」。 */
+private data class SubtitleActions(
+    val cues: List<SubtitleCue>,
+    val visible: Boolean,
+    val onToggle: (() -> Unit)?,
+    val onTranslate: (() -> Unit)?
+)

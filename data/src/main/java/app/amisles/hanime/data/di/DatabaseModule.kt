@@ -11,6 +11,7 @@ import app.amisles.hanime.data.local.database.FavoriteGroupDao
 import app.amisles.hanime.data.local.database.PlaylistMembershipDao
 import app.amisles.hanime.data.local.database.PlaylistOutboxDao
 import app.amisles.hanime.data.local.database.SearchHistoryDao
+import app.amisles.hanime.data.local.database.SubtitleCueDao
 import app.amisles.hanime.data.local.database.WatchHistoryDao
 import app.amisles.hanime.data.local.database.WatchLaterDao
 import dagger.Module
@@ -41,9 +42,10 @@ object DatabaseModule {
                 FavoriteDatabase.MIGRATION_6_7,
             FavoriteDatabase.MIGRATION_7_8,
                 FavoriteDatabase.MIGRATION_8_9,
-                FavoriteDatabase.MIGRATION_9_10
+                FavoriteDatabase.MIGRATION_9_10,
+                FavoriteDatabase.MIGRATION_10_11
             )
-            // 全量迁移已覆盖 1→10，禁止改用 fallbackToDestructiveMigration：它会清空用户数据
+            // 全量迁移已覆盖 1→11，禁止改用 fallbackToDestructiveMigration：它会清空用户数据
             .build()
     }
 
@@ -78,4 +80,7 @@ object DatabaseModule {
 
     @Provides
     fun provideWatchLaterDao(db: FavoriteDatabase): WatchLaterDao = db.watchLaterDao()
+
+    @Provides
+    fun provideSubtitleCueDao(db: FavoriteDatabase): SubtitleCueDao = db.subtitleCueDao()
 }

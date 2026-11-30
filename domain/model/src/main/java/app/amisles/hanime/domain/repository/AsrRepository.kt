@@ -17,7 +17,7 @@ interface AsrRepository {
     /**
      * 解析并识别一段音频。
      *
-     * @param maxSeconds 只处理开头这么多秒：调试阶段用来控制耗时与 WAV 体积。
+     * @param maxSeconds 只处理开头这么多秒并导出 WAV（调试用）；0 表示整条音轨且不落 WAV。
      */
     suspend fun transcribe(
         source: AsrAudioSource,

@@ -12,11 +12,12 @@ import app.amisles.hanime.domain.repository.AsrRepository
 import app.amisles.hanime.domain.repository.ContentRepository
 import app.amisles.hanime.domain.repository.LibraryRepository
 import app.amisles.hanime.domain.repository.PlayerSettings
+import app.amisles.hanime.domain.repository.EpisodeTranslator
 import app.amisles.hanime.domain.repository.SessionRepository
-import app.amisles.hanime.domain.repository.SubtitleTranslator
+import app.amisles.hanime.domain.repository.SubtitleRepository
 import app.amisles.hanime.domain.repository.TranslationRepository
 import app.amisles.hanime.domain.model.AsrAudioSource
-import app.amisles.hanime.domain.model.AsrSegment
+import app.amisles.hanime.domain.model.SubtitleCue
 import app.amisles.hanime.domain.model.DownloadQuality
 import app.amisles.hanime.domain.model.DownloadStatus
 import app.amisles.hanime.domain.model.StartDownloadResult
@@ -40,7 +41,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import android.content.Context
 import java.io.File
-import java.util.Locale
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -56,7 +56,8 @@ class DetailViewModel @Inject constructor(
     private val downloads: DownloadRepository,
     private val translation: TranslationRepository,
     private val asr: AsrRepository,
-    private val translator: SubtitleTranslator,
+    private val episodeTranslator: EpisodeTranslator,
+    private val subtitles: SubtitleRepository,
     private val playerSettings: PlayerSettings,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -108,6 +109,13 @@ class DetailViewModel @Inject constructor(
         )
 
     private var asrJob: Job? = null
+    private var episodeJob: Job? = null
+
+    private val _subtitleCues = MutableStateFlow<List<SubtitleCue>>(emptyList())
+    val subtitleCues: StateFlow<List<SubtitleCue>> = _subtitleCues.asStateFlow()
+
+    private val _subtitlesVisible = MutableStateFlow(false)
+    val subtitlesVisible: StateFlow<Boolean> = _subtitlesVisible.asStateFlow()
 
     private var currentVideoId: String = ""
     private var currentVideoUrl: String = ""
@@ -142,6 +150,7 @@ class DetailViewModel @Inject constructor(
         currentVideoId = extractVideoId(videoUrl)
         currentVideoUrl = videoUrl
         videoSwitch.switchTo(currentVideoId)
+        refreshSubtitles()
 
         // 切换视频时清空本 VM 的画质、加载态与稍后观看态，使新视频可被重新加载。
         // 订阅态不在这里复位，由 MainInfo 事件按新视频的 subscribeStatus 重新推导。
@@ -319,7 +328,6 @@ class DetailViewModel @Inject constructor(
                 return@launch
             }
             val outcome = asr.transcribe(source, title, ASR_DEBUG_MAX_SECONDS)
-            if (outcome.ok) translateSegments(outcome.segments)
             AppSnackbar.show(
                 if (outcome.ok) {
                     context.getString(R.string.asr_debug_done, outcome.segments.size)
@@ -330,26 +338,59 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    /** 把每句原文送去翻译并打日志；翻译失败只影响这一句，不打断整体流程。 */
-    private suspend fun translateSegments(segments: List<AsrSegment>) {
-        if (segments.isEmpty()) return
-        val missing = translator.missingModelFiles()
-        if (missing.isNotEmpty()) {
-            AppLogger.log(MT_TAG, "翻译模型缺失，跳过翻译：" + missing.joinToString())
+    /**
+     * 整片听译：解音轨 → 识别 → 逐句翻译 → 落库，完成后自动打开字幕。
+     *
+     * 首次要跑几分钟，期间只在日志里给进度；二次进入直接读库。
+     */
+    fun translateEpisode() {
+        if (episodeJob?.isActive == true) return
+        val videoId = currentVideoId
+        if (videoId.isBlank()) return
+        val title = _videoDetail.value?.title.orEmpty()
+        episodeJob = viewModelScope.launch(Dispatchers.IO) {
+            AppSnackbar.show(context.getString(R.string.subtitle_translate_started))
+            if (episodeTranslator.missingModelFiles().isNotEmpty()) {
+                AppSnackbar.show(context.getString(R.string.subtitle_translate_missing_model))
+                return@launch
+            }
+            val source = resolveAsrSource(videoId)
+            if (source == null) {
+                AppLogger.log(TAG, "听译：没有可用的音轨来源，videoId=" + videoId)
+                AppSnackbar.show(context.getString(R.string.subtitle_translate_failed))
+                return@launch
+            }
+            val result = episodeTranslator.translateEpisode(source, videoId, title) { done, total ->
+                AppLogger.log(TAG, "字幕进度 " + done + "/" + total)
+            }
+            if (result.ok) {
+                refreshSubtitles()
+                _subtitlesVisible.value = true
+                AppSnackbar.show(context.getString(R.string.subtitle_translate_done, result.cueCount))
+            } else {
+                AppSnackbar.show(context.getString(R.string.subtitle_translate_failed))
+            }
+        }
+    }
+
+    fun toggleSubtitles() {
+        if (_subtitleCues.value.isEmpty()) return
+        _subtitlesVisible.value = !_subtitlesVisible.value
+    }
+
+    /** 读本视频已缓存的字幕；有字幕时默认打开（用户关掉后仍保持关闭，直到换片）。 */
+    private fun refreshSubtitles() {
+        val videoId = currentVideoId
+        if (videoId.isBlank()) {
+            _subtitleCues.value = emptyList()
+            _subtitlesVisible.value = false
             return
         }
-        segments.forEachIndexed { index, segment ->
-            val translated = translator.translate(segment.text)
-            AppLogger.log(
-                MT_TAG,
-                String.format(
-                    Locale.US,
-                    "#%02d %s → %s",
-                    index + 1,
-                    segment.text,
-                    translated ?: "（未翻译）"
-                )
-            )
+        viewModelScope.launch(Dispatchers.IO) {
+            val cues = runCatching { subtitles.cues(videoId) }.getOrDefault(emptyList())
+            if (videoId != currentVideoId) return@launch
+            _subtitleCues.value = cues
+            _subtitlesVisible.value = cues.isNotEmpty()
         }
     }
 
@@ -420,7 +461,6 @@ class DetailViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "ASR"
-        const val MT_TAG = "MT"
         const val ASR_DEBUG_MAX_SECONDS = 300
     }
 }

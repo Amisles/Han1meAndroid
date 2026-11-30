@@ -56,7 +56,22 @@ cp docs/models/sherpa-onnx-2.0.3.aar maven/com/k2fsa/sherpa/sherpa-onnx/2.0.3/
 
 只处理前 **300 秒**（`DetailViewModel.ASR_DEBUG_MAX_SECONDS`）。
 
-## 5. 看结果
+## 5. 字幕上屏
+
+详情页播放器的「更多」菜单里现在有三项：
+
+| 菜单项 | 行为 |
+| --- | --- |
+| 翻译本片字幕 | 整片听译：解音轨 → VAD 分句 → 识别 → 逐句翻译 → 落库，完成后自动打开字幕。首次约 3–5 分钟（与片长、机型相关），日志按 `[ASR] #xx` 与 `[SUB]` 给进度 |
+| 显示字幕 / 隐藏字幕 | 已有缓存时出现；只切叠加层，不重新计算 |
+| 听译测试（导出 WAV） | 只跑前 300 秒并把音频导出到 Download/Hanime/asr，用来人耳核对分句 |
+
+字幕存在 Room 的 `subtitle_cues`（按 videoId + startMs 去重，整片覆盖式写入），
+再次进入同一视频直接读库、不重复计算；重新听译会整体替换旧字幕。
+
+叠加层只画译文，位置固定在画面下方、控制栏之上；seek / 倍速 / 暂停都按播放位置实时取句。
+
+## 6. 看结果
 
 ```bash
 adb logcat -s ASR:I MT:I
@@ -79,7 +94,7 @@ WAV 在公共下载目录，直接拉出来听：
 adb pull /sdcard/Download/Hanime/asr/
 ```
 
-## 6. 已知限制
+## 7. 已知限制
 
 - 只支持渐进式媒体（本地 mp4 / 站点直链）；HLS 清单解不了，日志会直接说明。
 - 翻译用的是**不带 KV cache** 的解码器（每次重喂完整前缀）：桌面 CPU int8 单句 20–45 ms，

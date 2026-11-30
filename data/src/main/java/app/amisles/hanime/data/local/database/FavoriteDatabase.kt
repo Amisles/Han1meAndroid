@@ -12,6 +12,7 @@ import app.amisles.hanime.data.local.entity.FavoriteVideoEntity
 import app.amisles.hanime.data.local.entity.PlaylistMembershipEntity
 import app.amisles.hanime.data.local.entity.PlaylistOutboxEntity
 import app.amisles.hanime.data.local.entity.SearchHistoryEntity
+import app.amisles.hanime.data.local.entity.SubtitleCueEntity
 import app.amisles.hanime.data.local.entity.WatchHistoryEntity
 import app.amisles.hanime.data.local.entity.WatchLaterEntity
 
@@ -26,9 +27,10 @@ import app.amisles.hanime.data.local.entity.WatchLaterEntity
         WatchLaterEntity::class,
         CloudPlaylistEntity::class,
         PlaylistMembershipEntity::class,
-        PlaylistOutboxEntity::class
+        PlaylistOutboxEntity::class,
+        SubtitleCueEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class FavoriteDatabase : RoomDatabase() {
@@ -42,6 +44,7 @@ abstract class FavoriteDatabase : RoomDatabase() {
     abstract fun cloudPlaylistDao(): CloudPlaylistDao
     abstract fun playlistMembershipDao(): PlaylistMembershipDao
     abstract fun playlistOutboxDao(): PlaylistOutboxDao
+    abstract fun subtitleCueDao(): SubtitleCueDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -199,6 +202,21 @@ abstract class FavoriteDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE UNIQUE INDEX IF NOT EXISTS index_playlist_outbox_userId_videoId_target " +
                         "ON playlist_outbox(userId, videoId, target)"
+                )
+            }
+        }
+
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS subtitle_cues (
+                        videoId TEXT NOT NULL,
+                        startMs INTEGER NOT NULL,
+                        endMs INTEGER NOT NULL,
+                        sourceText TEXT NOT NULL,
+                        translatedText TEXT NOT NULL,
+                        PRIMARY KEY(videoId, startMs)
+                    )""".trimIndent()
                 )
             }
         }

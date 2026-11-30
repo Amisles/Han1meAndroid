@@ -978,6 +978,14 @@
     <string name="asr_debug_failed">听译失败，原因见日志</string>
     <string name="asr_debug_missing_model">听译模型缺失，请按日志提示放置模型</string>
 
+    <string name="player_subtitles_show">显示字幕</string>
+    <string name="player_subtitles_hide">隐藏字幕</string>
+    <string name="player_subtitles_translate">翻译本片字幕</string>
+    <string name="subtitle_translate_started">开始听译整片，跑完会自动显示字幕</string>
+    <string name="subtitle_translate_done">字幕已生成：%1$d 句</string>
+    <string name="subtitle_translate_failed">听译失败，原因见日志</string>
+    <string name="subtitle_translate_missing_model">听译或翻译模型缺失，请按日志提示放置</string>
+
     <string name="player_resize_mode">画面比例</string>
     <string name="player_resize_fit">适应</string>
     <string name="player_resize_crop">裁切</string>

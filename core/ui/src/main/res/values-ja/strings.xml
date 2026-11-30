@@ -944,6 +944,14 @@
     <string name="asr_debug_failed">音声認識に失敗しました。詳細はログを確認してください</string>
     <string name="asr_debug_missing_model">音声認識モデルが見つかりません。ログのパスに配置してください</string>
 
+    <string name="player_subtitles_show">字幕を表示</string>
+    <string name="player_subtitles_hide">字幕を隠す</string>
+    <string name="player_subtitles_translate">この動画を翻訳</string>
+    <string name="subtitle_translate_started">動画全体を文字起こし中。完了すると字幕が表示されます</string>
+    <string name="subtitle_translate_done">字幕を生成しました：%1$d 行</string>
+    <string name="subtitle_translate_failed">文字起こしに失敗しました。詳細はログを確認してください</string>
+    <string name="subtitle_translate_missing_model">音声認識または翻訳モデルが見つかりません。ログのパスに配置してください</string>
+
     <string name="player_resize_mode">画面比率</string>
     <string name="player_resize_fit">フィット</string>
     <string name="player_resize_crop">クロップ</string>

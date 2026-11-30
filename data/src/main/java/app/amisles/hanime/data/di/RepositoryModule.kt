@@ -9,7 +9,9 @@ import app.amisles.hanime.data.repository.AccountRepositoryImpl
 import app.amisles.hanime.data.repository.ComicRepositoryImpl
 import app.amisles.hanime.data.repository.ContentRepositoryImpl
 import app.amisles.hanime.data.repository.LibraryRepositoryImpl
+import app.amisles.hanime.data.repository.SubtitleRepositoryImpl
 import app.amisles.hanime.data.stats.StatsManager
+import app.amisles.hanime.data.subtitle.EpisodeTranslatorImpl
 import app.amisles.hanime.data.translate.OnnxMarianTranslator
 import app.amisles.hanime.data.translation.TranslationModelManager
 import app.amisles.hanime.data.update.GitHubUpdateRepository
@@ -19,11 +21,13 @@ import app.amisles.hanime.domain.repository.BackupRepository
 import app.amisles.hanime.domain.repository.ComicRepository
 import app.amisles.hanime.domain.repository.ContentRepository
 import app.amisles.hanime.domain.repository.DownloadRepository
+import app.amisles.hanime.domain.repository.EpisodeTranslator
 import app.amisles.hanime.domain.repository.HomeSnapshotRepository
 import app.amisles.hanime.domain.repository.SearchFilterRepository
 import app.amisles.hanime.domain.repository.LibraryRepository
 import app.amisles.hanime.domain.repository.SessionRepository
 import app.amisles.hanime.domain.repository.StatsRepository
+import app.amisles.hanime.domain.repository.SubtitleRepository
 import app.amisles.hanime.domain.repository.SettingsRepository
 import app.amisles.hanime.domain.repository.SubtitleTranslator
 import app.amisles.hanime.domain.repository.TranslationRepository
@@ -103,4 +107,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSubtitleTranslator(impl: OnnxMarianTranslator): SubtitleTranslator
+
+    @Binds
+    @Singleton
+    abstract fun bindSubtitleRepository(impl: SubtitleRepositoryImpl): SubtitleRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindEpisodeTranslator(impl: EpisodeTranslatorImpl): EpisodeTranslator
 }
