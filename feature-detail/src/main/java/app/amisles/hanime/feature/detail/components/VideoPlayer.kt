@@ -94,6 +94,7 @@ import app.amisles.hanime.domain.preferences.PlayerLayout
 import app.amisles.hanime.feature.detail.playback.PlaybackSessionBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
@@ -365,12 +366,16 @@ fun VideoPlayer(
     @Suppress("ThreadConstraint")
     val captureFrame: () -> Unit = {
         PlayerFrameCapture.capture(playerViewRef.view?.videoSurfaceView) { bitmap ->
-            val saved = bitmap != null && PlayerFrameCapture.save(context, bitmap, mediaTitle)
-            AppSnackbar.show(
-                resources.getString(
-                    if (saved) R.string.player_capture_saved else R.string.player_capture_failed
+            gestureScope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    bitmap != null && PlayerFrameCapture.save(context, bitmap, mediaTitle)
+                }
+                AppSnackbar.show(
+                    resources.getString(
+                        if (saved) R.string.player_capture_saved else R.string.player_capture_failed
+                    )
                 )
-            )
+            }
         }
     }
 

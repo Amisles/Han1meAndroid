@@ -10,6 +10,7 @@ import androidx.media3.database.DatabaseProvider
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -118,10 +119,16 @@ object ExoPlayerFactory {
      * [connectTimeoutMs]/[readTimeoutMs] 由调用方按场景（预缓存 / 正片）传入。
      * [referer] 由调用方提供（§播放器不读配置：本类是 object，注入配置会让它依赖数据层）。
      *
-     * 返回值外面套了一层 [LoggingHttpDataSourceFactory]：每次真正发起 HTTP 请求前，
+     * 返回值仅 debug 包外面套一层 [LoggingHttpDataSourceFactory]：每次真正发起 HTTP 请求前，
      * 按 TAG "HanimePlayer" 用 Log.i 打印完整请求头（UA / Referer / Range / Accept-Encoding 等）。
+     * release 包必须直接返回上游工厂 —— 日志里的请求地址是带时效签名的视频直链，
+     * 落进系统日志等同于泄露可播放凭据。
      */
-    private fun buildUpstreamFactory(connectTimeoutMs: Int, readTimeoutMs: Int, referer: String): LoggingHttpDataSourceFactory {
+    private fun buildUpstreamFactory(
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
+        referer: String
+    ): HttpDataSource.Factory {
         val requestHeaders = mapOf(VideoAntiHotlink.HEADER_NAME to referer)
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(BrowserUserAgent.VALUE)
@@ -129,6 +136,7 @@ object ExoPlayerFactory {
             .setReadTimeoutMs(readTimeoutMs)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(requestHeaders)
+        if (!BuildConfig.DEBUG) return httpFactory
         return LoggingHttpDataSourceFactory(httpFactory, BrowserUserAgent.VALUE, requestHeaders)
     }
 
@@ -171,11 +179,13 @@ object ExoPlayerFactory {
         val upstreamFactory = buildUpstreamFactory(15_000, 15_000, referer)
 
         // 进入视频详情页即打一条入口日志：确认日志链路生效，并交代接下来要打印的请求头内容
-        Log.i(
-            TAG,
-            "[播放器请求头] 进入视频详情页，开始构建播放器；" +
-                "Referer=" + referer + "，后续每次 HTTP 请求都会打印完整请求头"
-        )
+        if (BuildConfig.DEBUG) {
+            Log.i(
+                TAG,
+                "[播放器请求头] 进入视频详情页，开始构建播放器；" +
+                    "Referer=" + referer + "，后续每次 HTTP 请求都会打印完整请求头"
+            )
+        }
 
         // 缓存数据源包住直连：先读缓存，未命中再走网络并回写；缓存写入异常时回退直连，不中断播放
         val cacheDataSourceFactory = CacheDataSource.Factory()

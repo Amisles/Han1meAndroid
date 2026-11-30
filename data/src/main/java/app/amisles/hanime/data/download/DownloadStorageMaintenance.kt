@@ -46,6 +46,22 @@ internal class DownloadStorageMaintenance(
         return defaultDownloadDir
     }
 
+    fun isManagedPath(path: String): Boolean {
+        if (path.isBlank()) return false
+        val target = canonicalPathOf(File(path))
+        val roots = mutableListOf(resolveDownloadDir())
+        settings.downloadStoragePath
+            .takeIf { it.isNotBlank() }
+            ?.let { roots += File(it) }
+        return roots.any { root ->
+            val base = canonicalPathOf(root)
+            target == base || target.startsWith(base + File.separator)
+        }
+    }
+
+    private fun canonicalPathOf(file: File): String =
+        runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+
     /**
      * 把下载目录里「有文件、无任务」的成品视频登记为已完成任务。
      *

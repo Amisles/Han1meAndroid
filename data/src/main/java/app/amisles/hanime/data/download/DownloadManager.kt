@@ -197,6 +197,8 @@ class DownloadManager @Inject constructor(
             )
         }
 
+    override fun isManagedDownloadPath(path: String): Boolean = maintenance.isManagedPath(path)
+
     override suspend fun getStorageInfo(): DownloadStorageInfo = maintenance.storageInfo()
 
     override suspend fun clearOrphanPartmaps(): Long = maintenance.clearOrphanPartmaps()

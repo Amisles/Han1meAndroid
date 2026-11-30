@@ -114,4 +114,12 @@ interface DownloadRepository {
     fun isVideoDownloaded(videoId: String, quality: String = ""): Boolean
     fun isVideoDownloading(videoId: String, quality: String = ""): Boolean
     fun getDownloadStatus(videoId: String): DownloadStatus?
+
+    /**
+     * 该绝对路径是否落在下载目录内。
+     *
+     * 本地播放路由由导出的 Activity 承接外部 Intent，只放行下载目录下的文件，
+     * 否则任意可读路径都可能被当作视频打开。
+     */
+    fun isManagedDownloadPath(path: String): Boolean
 }

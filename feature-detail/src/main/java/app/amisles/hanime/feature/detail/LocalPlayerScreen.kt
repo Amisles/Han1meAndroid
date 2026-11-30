@@ -88,14 +88,16 @@ fun LocalPlayerScreen(
         exoPlayer = player
     }
 
-    val fileExists = remember(filePath) { !filePath.isNullOrEmpty() && File(filePath).exists() }
+    val playable = remember(filePath, playbackState.playable) {
+        playbackState.playable && !filePath.isNullOrEmpty() && File(filePath).exists()
+    }
 
     // 装载本地文件。必须等续播点读到再 prepare：VideoPlayer 只在 READY 时应用续播，
     // 先就绪会让首次跳转被跳过，表现为「离线播放从不续播」。
-    LaunchedEffect(filePath, fileExists, exoPlayer, playbackState.ready) {
+    LaunchedEffect(filePath, playable, exoPlayer, playbackState.ready) {
         val path = filePath
         val player = exoPlayer
-        if (!playbackState.ready || player == null || !fileExists || path.isNullOrEmpty()) return@LaunchedEffect
+        if (!playbackState.ready || player == null || !playable || path.isNullOrEmpty()) return@LaunchedEffect
         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))))
         player.prepare()
         player.play()
@@ -146,8 +148,8 @@ fun LocalPlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        if (!fileExists) {
-            // 文件不存在：给出明确原因，而不是笼统的「加载失败」
+        if (!playable) {
+            // 文件不存在或路径不在下载目录：给出明确原因，而不是笼统的「加载失败」
             Text(
                 text = stringResource(R.string.download_file_not_exist),
                 color = Color.White.copy(alpha = 0.7f),

@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 
 data class LocalPlaybackState(
     val ready: Boolean = false,
+    val playable: Boolean = true,
     val resumePositionMs: Long = 0L,
     val title: String = "",
     val posterUrl: String = ""
@@ -38,11 +39,16 @@ class LocalPlaybackViewModel @Inject constructor(
     fun bind(path: String) {
         if (path.isBlank() || path == filePath) return
         filePath = path
-        val task = downloads.tasks.value.firstOrNull { it.filePath == path }
-        historyId = task?.videoId?.takeIf { it.isNotBlank() } ?: localHistoryId(path)
-        val title = task?.title?.takeIf { it.isNotBlank() } ?: File(path).nameWithoutExtension
-        val posterUrl = task?.thumbnailUrl.orEmpty()
         viewModelScope.launch {
+            val managed = withContext(Dispatchers.IO) { downloads.isManagedDownloadPath(path) }
+            if (!managed) {
+                _state.value = LocalPlaybackState(playable = false)
+                return@launch
+            }
+            val task = downloads.tasks.value.firstOrNull { it.filePath == path }
+            historyId = task?.videoId?.takeIf { it.isNotBlank() } ?: localHistoryId(path)
+            val title = task?.title?.takeIf { it.isNotBlank() } ?: File(path).nameWithoutExtension
+            val posterUrl = task?.thumbnailUrl.orEmpty()
             val resume = withContext(Dispatchers.IO) {
                 runCatching { library.getWatchHistory(historyId)?.playbackPosition }.getOrNull() ?: 0L
             }

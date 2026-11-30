@@ -25,7 +25,10 @@ import app.amisles.hanime.domain.result.DomainError
 import app.amisles.hanime.domain.result.WebLoginVerification
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
+import kotlin.coroutines.resume
 import app.amisles.hanime.domain.repository.AccountRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -461,9 +464,30 @@ class AccountRepositoryImpl @Inject constructor(
     override suspend fun logout() {
         session.clearSession()
         cookieJar.clearAll()
-        runCatching {
-            CookieManager.getInstance().removeAllCookies(null)
-            CookieManager.getInstance().flush()
+        clearWebViewCookies()
+    }
+
+    /**
+     * 清除 WebView 的 Cookie，并在删除生效后再 flush。
+     *
+     * [CookieManager.removeAllCookies] 是异步的：先 flush 再删会把旧 Cookie 固化到磁盘，
+     * 下次打开登录页仍带着上一轮会话（含第三方 OAuth Cookie）。回调未到达时不能无限等待，
+     * 超时后退化为尽力 flush。
+     */
+    private suspend fun clearWebViewCookies() {
+        val manager = CookieManager.getInstance()
+        val cleared = withTimeoutOrNull(WEBVIEW_COOKIE_CLEAR_TIMEOUT_MS) {
+            suspendCancellableCoroutine { continuation ->
+                manager.removeAllCookies {
+                    manager.flush()
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+            }
         }
+        if (cleared == null) runCatching { manager.flush() }
+    }
+
+    private companion object {
+        const val WEBVIEW_COOKIE_CLEAR_TIMEOUT_MS = 2_000L
     }
 }

@@ -46,6 +46,7 @@ interface WatchHistoryDao {
         WHERE playback_position > 0
           AND (playback_duration <= 0 OR playback_position * 100 < playback_duration * 95)
         ORDER BY watchedAt DESC
+        LIMIT 30
         """
     )
     fun getContinueWatching(): Flow<List<WatchHistoryEntity>>
