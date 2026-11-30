@@ -39,6 +39,7 @@
 - 版本号收敛到 `gradle/version.properties` 单一来源，构建与发布流程共用
 - Gradle 发行包固定 sha256，并补上可复现构建说明
 - 发布产物补上 R8 映射文件（`mapping-vX.Y.Z.txt.gz`），release 缺失即失败
+- 翻译模型分发：ONNX int8 导出与 `manifest.json` 校验清单上传 ModelScope，端上据此下载与校验
 
 ## [1.8.0] - 2026-11-16
 
