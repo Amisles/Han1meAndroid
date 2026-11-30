@@ -85,9 +85,8 @@ PY
 
 ### 分发（上传到 ModelScope）
 
-仓库既放权重也当分发通道：远端已有 `best_model/` 与 `ct2_int8/`，
-本次补 `onnx/` 的 int8 导出和 `manifest.json`——应用按清单里的字节数与 SHA-256 下载、校验，
-不再依赖 adb push。
+仓库既放权重也当分发通道：远端有 `best_model/`、`ct2_int8/`、`onnx/` 与 `manifest.json`，
+应用按清单里的字节数与 SHA-256 下载、校验，不再依赖 adb push。
 
 | 处置 | 文件 | 体积 | 说明 |
 | --- | --- | --- | --- |
@@ -115,6 +114,9 @@ done
 cp "D:/hanime/docs/models/jimakumt-ja-zh-70m/manifest.json" "D:/hanime/docs/models/jimakumt-ja-zh-70m/README.md" .
 git add -A && git commit -m "Add ONNX Runtime int8 export for on-device inference" && git push
 ```
+
+应用内下载在 设置 → 字幕翻译模型：`SubtitleModelManager` 先取 `manifest.json`，按 `Range` 续传三个运行时文件到 `models/jimakumt/`，
+逐个校验 SHA-256 通过后才改名落盘。
 
 下载端行为（实测）：
 

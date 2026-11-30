@@ -653,6 +653,8 @@
     <string name="settings_theme_dark">深色</string>
     <string name="settings_diagnostics">網路診斷</string>
     <string name="settings_translation_model">即時翻譯模型</string>
+<string name="settings_subtitle_model">字幕翻譯模型</string>
+<string name="subtitle_model_desc">把辨識出的日文台詞譯成中文，模型在裝置本機執行，約 108 MB；下載後在播放器「更多」選單點「翻譯本片字幕」即可。</string>
     <string name="translation_model_desc">模型在裝置本機執行，畫面與聲音不會上傳；下載完成後可在播放器的「更多」選單中開啟即時翻譯。</string>
     <string name="translation_model_not_downloaded">未下載</string>
     <string name="translation_model_unpublished">模型尚未發布</string>

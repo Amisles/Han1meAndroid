@@ -10,9 +10,11 @@ import app.amisles.hanime.domain.repository.AppLockSettings
 import app.amisles.hanime.domain.repository.VideoDetailCacheRepository
 import app.amisles.hanime.domain.remote.CloudflareChallenge
 import app.amisles.hanime.domain.repository.PersistenceHealth
+import app.amisles.hanime.domain.model.SubtitleModelState
 import app.amisles.hanime.domain.model.TranslationModelState
 import app.amisles.hanime.domain.repository.SessionRepository
 import app.amisles.hanime.domain.repository.SettingsRepository
+import app.amisles.hanime.domain.repository.SubtitleModelRepository
 import app.amisles.hanime.domain.repository.TranslationRepository
 import app.amisles.hanime.domain.preferences.ThemeMode
 import app.amisles.hanime.core.ui.R
@@ -54,6 +56,7 @@ data class SettingsUiState(
     val autoPlayRelated: Boolean = false,
     val translationModel: TranslationModelState = TranslationModelState.NotDownloaded,
     val isTranslationModelPublished: Boolean = false,
+    val subtitleModel: SubtitleModelState = SubtitleModelState.NotDownloaded,
     val watchStatsEnabled: Boolean = true,
     val videoDetailCacheLimit: Int = SettingsRepository.DEFAULT_VIDEO_DETAIL_CACHE_LIMIT
 ) {
@@ -81,7 +84,8 @@ class SettingsViewModel @Inject constructor(
     private val videoDetailCache: VideoDetailCacheRepository,
     private val persistenceHealth: PersistenceHealth,
     private val appLock: AppLockSettings,
-    private val translation: TranslationRepository
+    private val translation: TranslationRepository,
+    private val subtitleModel: SubtitleModelRepository
 ) : AndroidViewModel(app) {
 
     private val _events = MutableSharedFlow<SettingsUiEvent>(
@@ -147,6 +151,8 @@ class SettingsViewModel @Inject constructor(
         state.copy(appLockEnabled = enabled)
     }.combine(translation.modelStateFlow) { state, modelState ->
         state.copy(translationModel = modelState)
+    }.combine(subtitleModel.state) { state, modelState ->
+        state.copy(subtitleModel = modelState)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -177,6 +183,7 @@ class SettingsViewModel @Inject constructor(
         autoPlayRelated = settings.autoPlayRelated,
         translationModel = translation.modelStateFlow.value,
         isTranslationModelPublished = translation.isModelPublished,
+        subtitleModel = subtitleModel.state.value,
         videoDetailCacheLimit = settings.videoDetailCacheLimit
     )
 
@@ -306,6 +313,18 @@ class SettingsViewModel @Inject constructor(
 
     fun deleteTranslationModel() {
         translation.deleteModel()
+    }
+
+    fun downloadSubtitleModel() {
+        subtitleModel.download()
+    }
+
+    fun cancelSubtitleModelDownload() {
+        subtitleModel.cancel()
+    }
+
+    fun deleteSubtitleModel() {
+        subtitleModel.delete()
     }
 
     /** 设置站点基址；返回 true = 已生效，false = 输入非法（非 https 域名）且原设置不变。 */

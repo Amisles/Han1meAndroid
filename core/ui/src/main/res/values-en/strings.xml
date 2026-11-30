@@ -653,6 +653,8 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_diagnostics">Network Diagnostics</string>
     <string name="settings_translation_model">Real-time translation model</string>
+<string name="settings_subtitle_model">Subtitle translation model</string>
+<string name="subtitle_model_desc">Turns recognized Japanese dialogue into Chinese. The model runs on this device and takes about 108 MB. After downloading, use Translate this video in the player\'s More menu.</string>
     <string name="translation_model_desc">The model runs on this device and never uploads your video or audio. Once downloaded, enable real-time translation from the player\'s More menu.</string>
     <string name="translation_model_not_downloaded">Not downloaded</string>
     <string name="translation_model_unpublished">Model not released yet</string>

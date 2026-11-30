@@ -33,7 +33,7 @@ adb push docs/models/jimakumt-ja-zh-70m/onnx/spm_pieces.json \
   /sdcard/Android/data/app.amisles.hanime/files/models/jimakumt/
 ```
 
-没有本地副本时，这三个文件与远端 ModelScope 仓库里的同一份一致，下载地址与 SHA-256 见 `docs/models.md` 的「分发」一节。
+没有本地副本时，在 设置 → 字幕翻译模型 里直接下载，或按 `docs/models.md` 的「分发」一节从 ModelScope 自取。
 
 分词在设备上由 `SentencePieceUnigram` 自实现（identity 规范化 + 加 ▁ 前缀），
 词表与分数来自 `spm_pieces.json`，不依赖 native SentencePiece。

@@ -9,7 +9,7 @@ import javax.inject.Singleton
 /**
  * 翻译模型（JimakuMT-ja-zh-70m 的 ONNX 导出）在设备上的位置。
  *
- * 与听译模型共用应用专属外部目录，adb push 即可，不需要存储权限。
+ * 与听译模型共用应用专属外部目录，由设置页下载或 adb push 落入，不需要存储权限。
  */
 @Singleton
 class TranslationModelLocator @Inject constructor(
@@ -23,7 +23,11 @@ class TranslationModelLocator @Inject constructor(
 
     fun pieces(): File = File(root(), "spm_pieces.json")
 
-    fun missing(): List<String> = listOf(encoder(), decoder(), pieces())
+    fun file(name: String): File = File(root(), name)
+
+    fun files(): List<File> = listOf(encoder(), decoder(), pieces())
+
+    fun missing(): List<String> = files()
         .filter { !it.isFile || it.length() == 0L }
         .map { it.absolutePath }
 

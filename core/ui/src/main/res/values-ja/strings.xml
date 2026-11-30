@@ -670,6 +670,8 @@
     <string name="settings_theme_dark">ダーク</string>
     <string name="settings_diagnostics">ネットワーク診断</string>
     <string name="settings_translation_model">リアルタイム翻訳モデル</string>
+<string name="settings_subtitle_model">字幕翻訳モデル</string>
+<string name="subtitle_model_desc">認識した日本語のセリフを中国語に訳します。モデルは端末内で動作し、約 108 MB です。ダウンロード後はプレーヤーの「その他」メニューから「この動画を翻訳」を実行してください。</string>
     <string name="translation_model_desc">モデルは端末内で動作し、映像も音声も送信されません。ダウンロード後、プレーヤーの「その他」メニューからリアルタイム翻訳を有効にできます。</string>
     <string name="translation_model_not_downloaded">未ダウンロード</string>
     <string name="translation_model_unpublished">モデルは未公開</string>
