@@ -108,6 +108,9 @@ class PreferenceStorage @Inject constructor(
 
     fun hasSessionFailed(): Boolean = secureSession.hasFailed()
 
+    /** 本进程是否提交过加密存储的写入；会话回填据此避免覆盖刚写入、尚未落盘的凭据。 */
+    fun hasWrittenSession(): Boolean = secureSession.written
+
     /** 会话存储就绪（或确认失败）后回调一次；已就绪时立即执行。 */
     fun onSessionReady(listener: () -> Unit) {
         if (secureSession.isReady() || secureSession.hasFailed()) {

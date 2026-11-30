@@ -16,12 +16,30 @@ class SplitPreferencesTest {
 
     @Test
     fun `hot keys never touch the session store`() {
-        prefs.edit().putString("theme_mode", "DARK").commit()
+        val committed = prefs.edit().putString("theme_mode", "DARK").commit()
 
+        assertTrue(committed)
+        assertFalse(session.written)
         assertFalse(session.isReady())
         assertTrue(secureStore.values.isEmpty())
         assertEquals("DARK", hot.values["theme_mode"])
         assertEquals("DARK", prefs.getString("theme_mode", null))
+    }
+
+    @Test
+    fun `hot-only apply does not mark the session as written`() {
+        prefs.edit().putBoolean("auto_play_next", true).apply()
+
+        assertFalse(session.written)
+        assertTrue(secureStore.values.isEmpty())
+        assertEquals(true, hot.values["auto_play_next"])
+    }
+
+    @Test
+    fun `clear counts as a session write`() {
+        prefs.edit().clear().apply()
+
+        assertTrue(session.written)
     }
 
     @Test

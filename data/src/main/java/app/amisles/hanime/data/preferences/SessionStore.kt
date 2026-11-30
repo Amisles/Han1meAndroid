@@ -85,7 +85,9 @@ class SessionStore @Inject constructor(
         readSessionValues()
         _savedUserIdFlow.value = storage.readString(PreferenceKeys.SAVED_USER_ID, "").orEmpty()
         _savedUserNameFlow.value = storage.readString(PreferenceKeys.SAVED_USER_NAME, "").orEmpty()
-        storage.onSessionReady { readSessionValues() }
+        storage.onSessionReady {
+            if (!storage.hasWrittenSession()) readSessionValues()
+        }
     }
 
     private fun readSessionValues() {

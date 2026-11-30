@@ -59,8 +59,17 @@ private class SplitEditor(
     private val secure: SharedPreferences.Editor
 ) : SharedPreferences.Editor {
 
+    // 只有真正落到加密存储的写入才标记：热的空提交同样会置位 SecureSession.written，
+    // 让「本进程写过会话」失真，进而使存储就绪后的会话回填被误跳过。
+    private var secureTouched = false
+
     private fun target(key: String): SharedPreferences.Editor =
-        if (owner.isSessionKey(key)) secure else hot
+        if (owner.isSessionKey(key)) {
+            secureTouched = true
+            secure
+        } else {
+            hot
+        }
 
     override fun putString(key: String, value: String?): SharedPreferences.Editor {
         target(key).putString(key, value)
@@ -100,26 +109,27 @@ private class SplitEditor(
     override fun clear(): SharedPreferences.Editor {
         hot.clear()
         secure.clear()
+        secureTouched = true
         return this
     }
 
     override fun commit(): Boolean {
         val hotCommitted = hot.commit()
-        val secureCommitted = secure.commit()
-        return hotCommitted && secureCommitted
+        if (!secureTouched) return hotCommitted
+        return hotCommitted && secure.commit()
     }
 
     override fun apply() {
         hot.apply()
-        secure.apply()
+        if (secureTouched) secure.apply()
     }
 }
 
 /**
  * 会话存储的句柄：加密存储由后台线程打开，本类负责在打开前后提供一致的读写语义。
  *
- * 打开前的写入按顺序排队，打开后一次性补写；[written] 用于让回填逻辑识别「本次进程已经写过
- * 新会话」，避免刚登录就被磁盘上的旧值覆盖。打开失败后不再重试，凭据只留在内存里。
+ * 打开前的写入按顺序排队，打开后一次性补写；[written] 供会话回填判断「本次进程已写过加密键」，
+ * 避免刚登录就被磁盘上的旧值覆盖。打开失败后不再重试，凭据只留在内存里。
  */
 internal class SecureSession {
 
