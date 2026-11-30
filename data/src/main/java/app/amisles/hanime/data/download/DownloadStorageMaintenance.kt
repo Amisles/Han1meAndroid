@@ -48,6 +48,7 @@ internal class DownloadStorageMaintenance(
 
     fun isManagedPath(path: String): Boolean {
         if (path.isBlank()) return false
+        if (store.tasksById.values.any { it.filePath == path }) return true
         val target = canonicalPathOf(File(path))
         val roots = mutableListOf(resolveDownloadDir())
         settings.downloadStoragePath

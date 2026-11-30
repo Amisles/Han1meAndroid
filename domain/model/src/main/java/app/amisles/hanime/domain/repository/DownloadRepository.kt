@@ -116,10 +116,11 @@ interface DownloadRepository {
     fun getDownloadStatus(videoId: String): DownloadStatus?
 
     /**
-     * 该绝对路径是否落在下载目录内。
+     * 该绝对路径是否属于下载子系统管理的文件：位于当前下载目录内，或已被某个下载任务登记。
      *
-     * 本地播放路由由导出的 Activity 承接外部 Intent，只放行下载目录下的文件，
-     * 否则任意可读路径都可能被当作视频打开。
+     * 本地播放路由由导出的 Activity 承接外部 Intent，只放行这两类路径，
+     * 否则任意可读路径都可能被当作视频打开。已登记任务单独放行是为了让改过下载目录的用户
+     * 仍能播放留在旧目录里的成品。
      */
     fun isManagedDownloadPath(path: String): Boolean
 }
