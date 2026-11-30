@@ -48,14 +48,8 @@ internal class DownloadGateController(
     @Volatile
     private var networkCallbackRegistered = false
 
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    private var connectivityManager: ConnectivityManager? = null
-
     @Volatile
     private var gateReceiverRegistered = false
-
-    /** 持有引用：动态注册的接收器由系统持有，这里再存一份避免被优化掉。 */
-    private var gateReceiver: BroadcastReceiver? = null
 
     /** 重新求值并广播；返回本次结论。 */
     fun evaluate(): DownloadGateState {
@@ -137,8 +131,6 @@ internal class DownloadGateController(
         }
         networkCallbackRegistered = runCatching {
             cm.registerDefaultNetworkCallback(callback)
-            networkCallback = callback
-            connectivityManager = cm
             true
         }.getOrDefault(false)
         if (!networkCallbackRegistered) {
@@ -171,9 +163,7 @@ internal class DownloadGateController(
             )
             true
         }.getOrDefault(false)
-        if (gateReceiverRegistered) {
-            gateReceiver = receiver
-        } else {
+        if (!gateReceiverRegistered) {
             AppLogger.log("DownloadManager", "注册电源状态监听失败，闸门仍只在任务启动时求值")
         }
 
@@ -189,21 +179,5 @@ internal class DownloadGateController(
                 }
             }
         }
-    }
-
-    fun shutdown() {
-        // 动态注册的接收器必须显式注销，否则单例被重建时会累积监听
-        gateReceiver?.let { runCatching { appContext.unregisterReceiver(it) } }
-        gateReceiver = null
-        gateReceiverRegistered = false
-        networkCallback?.let { callback ->
-            connectivityManager?.let { cm -> runCatching { cm.unregisterNetworkCallback(callback) } }
-        }
-        networkCallback = null
-        connectivityManager = null
-        networkCallbackRegistered = false
-        onOpen = null
-        onNetworkLost = null
-        onNetworkAvailable = null
     }
 }

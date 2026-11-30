@@ -3,7 +3,6 @@ package app.amisles.hanime.core.common.util
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.Looper
 import android.util.Log
 import app.amisles.hanime.core.common.BuildConfig
 import java.io.BufferedWriter
@@ -14,8 +13,6 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /**
  * 统一日志工具，写入 filesDir/hanime_app.log。
@@ -44,14 +41,8 @@ object AppLogger {
     /** 每写入这么多行强制刷盘一次，兼顾性能与进程被杀时的日志留存 */
     private const val FLUSH_EVERY_LINES = 20
 
-    /** getLogContent 返回的最大字符数，避免一次性读入超大文本导致 OOM */
-    private const val MAX_READ_CHARS = 256 * 1024
-
     /** 待写队列上限。写盘慢于产生速度时丢弃新日志，避免队列无界增长占用内存。 */
     private const val QUEUE_CAPACITY = 4096
-
-    /** getLogContent 等待队列落地的上限，避免调用方被长时间阻塞。 */
-    private const val DRAIN_WAIT_MS = 1000L
 
     /** 待写入的一行。force 表示立即刷盘（错误日志需要保证崩溃后仍可读）。 */
     private class Line(val text: String, val force: Boolean)
@@ -110,35 +101,6 @@ object AppLogger {
         scheduleDrain()
     }
 
-    /** 读取日志内容（历史分片在前，当前文件在后，按时间正序）。 */
-    fun getLogContent(): String {
-        // 先等待队列落地，否则会读到不含最新日志的内容
-        awaitDrain()
-        synchronized(lock) {
-            if (!::logFile.isInitialized) return "Logger not initialized"
-            flushLocked()
-            return try {
-                val files = mutableListOf<File>()
-                for (i in MAX_BACKUP_FILES downTo 1) {
-                    val backup = File("${logFile.absolutePath}.$i")
-                    if (backup.exists()) files.add(backup)
-                }
-                if (logFile.exists()) files.add(logFile)
-
-                val sb = StringBuilder()
-                for (file in files) {
-                    sb.append(file.readText())
-                    if (sb.length >= MAX_READ_CHARS) break
-                }
-                // 轮转已保证总量上限，此处截尾防止一次性读入超大文本
-                if (sb.length > MAX_READ_CHARS) sb.delete(0, sb.length - MAX_READ_CHARS)
-                if (sb.isEmpty()) "Log is empty" else sb.toString()
-            } catch (e: IOException) {
-                "Error reading log: ${e.message}"
-            }
-        }
-    }
-
     // ── 入队与消费 ───────────────────────────────────────────────────────────
 
     private fun enqueue(prefix: String, tag: String, message: String, stackTrace: String?, force: Boolean) {
@@ -189,18 +151,6 @@ object AppLogger {
             // 兜底：drain 期间新入队的日志可能错过调度，此处补一次
             if (queue.isNotEmpty()) scheduleDrain()
         }
-    }
-
-    private fun awaitDrain() {
-        val h = handler ?: return
-        if (Looper.myLooper() == h.looper) return // 已在日志线程，自等待会死锁
-        val latch = CountDownLatch(1)
-        val posted = h.post {
-            drain()
-            latch.countDown()
-        }
-        if (!posted) return
-        runCatching { latch.await(DRAIN_WAIT_MS, TimeUnit.MILLISECONDS) }
     }
 
     // ── 实际写盘（仅日志线程） ───────────────────────────────────────────────

@@ -48,9 +48,4 @@ internal class DownloadCallTracker {
         calls.remove(taskId)
         cancelFlags.remove(taskId)
     }
-
-    fun reset() {
-        calls.clear()
-        cancelFlags.clear()
-    }
 }

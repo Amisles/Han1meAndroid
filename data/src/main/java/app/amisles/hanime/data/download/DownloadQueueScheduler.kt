@@ -305,8 +305,4 @@ internal class DownloadQueueScheduler(
     fun cancelJob(taskId: Int): Job? = downloadJobs.remove(taskId)?.also { it.cancel() }
 
     fun jobsSnapshot(): List<Job> = store.lock.withLock { downloadJobs.values.toList() }
-
-    fun clearJobs() {
-        downloadJobs.clear()
-    }
 }

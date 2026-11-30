@@ -2,7 +2,6 @@ package app.amisles.hanime.data.download
 
 import android.content.Context
 import android.database.sqlite.SQLiteException
-import app.amisles.hanime.core.common.util.AppLogger
 import app.amisles.hanime.data.local.database.DownloadDao
 import app.amisles.hanime.domain.model.DownloadGateState
 import app.amisles.hanime.domain.model.DownloadRenameResult
@@ -212,19 +211,4 @@ class DownloadManager @Inject constructor(
     override suspend fun suspendForBackupImport() = session.suspendForBackupImport()
 
     override suspend fun reloadTasksFromDatabase() = restorer.reload()
-
-    /**
-     * 显式生命周期出口。单例随进程存在是预期行为，但提供结构化取消入口：进程退出、测试拆卸、
-     * 或需要强制中断所有在途下载时调用，保证协程与在途请求被确定性回收。
-     * scope 根使用 SupervisorJob，单个下载任务的异常不会株连其它在途任务。
-     */
-    fun shutdown() {
-        gate.shutdown()
-        scopeJob.cancel()
-        scheduler.clearJobs()
-        calls.reset()
-        updater.clearTransient()
-        budget.reset()
-        AppLogger.log("DownloadManager", "shutdown: 已取消下载作用域并清理在途状态")
-    }
 }
