@@ -10,6 +10,7 @@ import app.amisles.hanime.data.repository.ComicRepositoryImpl
 import app.amisles.hanime.data.repository.ContentRepositoryImpl
 import app.amisles.hanime.data.repository.LibraryRepositoryImpl
 import app.amisles.hanime.data.stats.StatsManager
+import app.amisles.hanime.data.translate.OnnxMarianTranslator
 import app.amisles.hanime.data.translation.TranslationModelManager
 import app.amisles.hanime.data.update.GitHubUpdateRepository
 import app.amisles.hanime.domain.repository.AccountRepository
@@ -24,6 +25,7 @@ import app.amisles.hanime.domain.repository.LibraryRepository
 import app.amisles.hanime.domain.repository.SessionRepository
 import app.amisles.hanime.domain.repository.StatsRepository
 import app.amisles.hanime.domain.repository.SettingsRepository
+import app.amisles.hanime.domain.repository.SubtitleTranslator
 import app.amisles.hanime.domain.repository.TranslationRepository
 import app.amisles.hanime.domain.repository.UpdateRepository
 import dagger.Binds
@@ -97,4 +99,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindTranslationRepository(impl: TranslationModelManager): TranslationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSubtitleTranslator(impl: OnnxMarianTranslator): SubtitleTranslator
 }

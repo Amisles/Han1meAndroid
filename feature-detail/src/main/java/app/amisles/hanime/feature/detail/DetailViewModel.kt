@@ -13,8 +13,10 @@ import app.amisles.hanime.domain.repository.ContentRepository
 import app.amisles.hanime.domain.repository.LibraryRepository
 import app.amisles.hanime.domain.repository.PlayerSettings
 import app.amisles.hanime.domain.repository.SessionRepository
+import app.amisles.hanime.domain.repository.SubtitleTranslator
 import app.amisles.hanime.domain.repository.TranslationRepository
 import app.amisles.hanime.domain.model.AsrAudioSource
+import app.amisles.hanime.domain.model.AsrSegment
 import app.amisles.hanime.domain.model.DownloadQuality
 import app.amisles.hanime.domain.model.DownloadStatus
 import app.amisles.hanime.domain.model.StartDownloadResult
@@ -38,6 +40,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import android.content.Context
 import java.io.File
+import java.util.Locale
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -53,6 +56,7 @@ class DetailViewModel @Inject constructor(
     private val downloads: DownloadRepository,
     private val translation: TranslationRepository,
     private val asr: AsrRepository,
+    private val translator: SubtitleTranslator,
     private val playerSettings: PlayerSettings,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -315,12 +319,36 @@ class DetailViewModel @Inject constructor(
                 return@launch
             }
             val outcome = asr.transcribe(source, title, ASR_DEBUG_MAX_SECONDS)
+            if (outcome.ok) translateSegments(outcome.segments)
             AppSnackbar.show(
                 if (outcome.ok) {
                     context.getString(R.string.asr_debug_done, outcome.segments.size)
                 } else {
                     context.getString(R.string.asr_debug_failed)
                 }
+            )
+        }
+    }
+
+    /** 把每句原文送去翻译并打日志；翻译失败只影响这一句，不打断整体流程。 */
+    private suspend fun translateSegments(segments: List<AsrSegment>) {
+        if (segments.isEmpty()) return
+        val missing = translator.missingModelFiles()
+        if (missing.isNotEmpty()) {
+            AppLogger.log(MT_TAG, "翻译模型缺失，跳过翻译：" + missing.joinToString())
+            return
+        }
+        segments.forEachIndexed { index, segment ->
+            val translated = translator.translate(segment.text)
+            AppLogger.log(
+                MT_TAG,
+                String.format(
+                    Locale.US,
+                    "#%02d %s → %s",
+                    index + 1,
+                    segment.text,
+                    translated ?: "（未翻译）"
+                )
             )
         }
     }
@@ -392,6 +420,7 @@ class DetailViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "ASR"
+        const val MT_TAG = "MT"
         const val ASR_DEBUG_MAX_SECONDS = 300
     }
 }

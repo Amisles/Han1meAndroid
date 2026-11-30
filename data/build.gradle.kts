@@ -70,6 +70,9 @@ dependencies {
 
     if (sherpaAar.exists()) implementation("com.k2fsa.sherpa:sherpa-onnx:2.0.3@aar")
 
+    // 字幕翻译走 ONNX Runtime（与 sherpa 内置的 ORT 同为 1.28.x）
+    implementation(libs.onnxruntime.android)
+
     testImplementation(libs.junit)
     // Android 的 org.json 在 JVM 单测中是空壳（调用即抛 "not mocked"），
     // 引入真实实现才能验证 GitHub Releases 的 JSON 解析。

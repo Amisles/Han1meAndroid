@@ -82,6 +82,13 @@ android {
         compose = true
         buildConfig = true
     }
+    packaging {
+        jniLibs {
+            // sherpa-onnx 与 onnxruntime-android 各自带一份 libonnxruntime.so（均为 1.28.x 系列），
+            // 打包时只留一份；两份的 C API 一致，另一方的 JNI 仍能正常调用。
+            pickFirsts += "**/libonnxruntime.so"
+        }
+    }
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
