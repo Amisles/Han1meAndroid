@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.k2fsa.sherpa</groupId>
+    <artifactId>sherpa-onnx</artifactId>
+    <version>2.0.3</version>
+    <packaging>aar</packaging>
+    <name>sherpa-onnx</name>
+    <description>本地托管构建：文件由 docs/models/sherpa-onnx-2.0.3.aar 复制而来，不入库</description>
+</project>

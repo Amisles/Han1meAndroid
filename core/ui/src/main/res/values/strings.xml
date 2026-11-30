@@ -972,6 +972,12 @@
     <string name="player_capture_saved">已保存到相册</string>
     <string name="player_capture_failed">截取失败，请重试</string>
 
+    <string name="player_asr_debug">听译测试（导出 WAV）</string>
+    <string name="asr_debug_started">听译测试已开始，完成后见日志</string>
+    <string name="asr_debug_done">听译完成：%1$d 段，WAV 在 Download/Hanime/asr</string>
+    <string name="asr_debug_failed">听译失败，原因见日志</string>
+    <string name="asr_debug_missing_model">听译模型缺失，请按日志提示放置模型</string>
+
     <string name="player_resize_mode">画面比例</string>
     <string name="player_resize_fit">适应</string>
     <string name="player_resize_crop">裁切</string>

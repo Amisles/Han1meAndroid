@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.exoplayer.ExoPlayer
+import app.amisles.hanime.core.common.AppFeatures
 import app.amisles.hanime.core.common.util.AppLogger
 import app.amisles.hanime.core.ui.R
 import app.amisles.hanime.core.ui.components.PlaylistSaveSheet
@@ -568,6 +569,13 @@ fun DetailScreen(
         onNavigateToLogin = tryNavigateToLogin
     )
 
+    // 听译调试入口：正式功能上线前只在这个开关后面出现
+    val asrDebugAction: (() -> Unit)? = if (AppFeatures.ASR_DEBUG_ENABLED) {
+        { viewModel.startAsrDebug() }
+    } else {
+        null
+    }
+
     if (useTabletUI) {
         // 首帧到首次数据之间（detail 为空且还没有错误）一律走骨架，避免「暂无视频」在加载期闪出来
         if (videoDetail == null && error == null) {
@@ -620,6 +628,7 @@ fun DetailScreen(
                             subtitleSwitching = subtitleSwitching,
                             onSubtitleLangChange = { viewModel.switchSubtitleLang(it) },
                             sourceReloadToken = sourceReloadToken,
+                            onAsrDebug = asrDebugAction,
                             modifier = Modifier
                         )
                     }
@@ -717,6 +726,7 @@ fun DetailScreen(
                                 subtitleSwitching = subtitleSwitching,
                                 onSubtitleLangChange = { viewModel.switchSubtitleLang(it) },
                                 sourceReloadToken = sourceReloadToken,
+                                onAsrDebug = asrDebugAction,
                                 showNavButtons = !isPlayerFullscreen,
                                 modifier = (if (isPlayerFullscreen) Modifier.fillMaxSize() else Modifier)
                                     .graphicsLayer {

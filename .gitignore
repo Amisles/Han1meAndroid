@@ -53,6 +53,9 @@ AGENTS.md
 docs/comment-policy.md
 docs/review-*.md
 
+# 本地托管的 sherpa-onnx AAR（由 docs/models 复制而来，体积大且不可再分发校验，不入库）
+maven/**/*.aar
+
 # 系统文件
 .DS_Store
 Thumbs.db

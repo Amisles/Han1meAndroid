@@ -938,6 +938,12 @@
     <string name="player_capture_saved">フレームを保存しました</string>
     <string name="player_capture_failed">保存に失敗しました</string>
 
+    <string name="player_asr_debug">音声認識テスト（WAV 書き出し）</string>
+    <string name="asr_debug_started">音声認識テストを開始しました。完了後にログを確認してください</string>
+    <string name="asr_debug_done">音声認識が完了しました：%1$d 区間、WAV は Download/Hanime/asr</string>
+    <string name="asr_debug_failed">音声認識に失敗しました。詳細はログを確認してください</string>
+    <string name="asr_debug_missing_model">音声認識モデルが見つかりません。ログのパスに配置してください</string>
+
     <string name="player_resize_mode">画面比率</string>
     <string name="player_resize_fit">フィット</string>
     <string name="player_resize_crop">クロップ</string>

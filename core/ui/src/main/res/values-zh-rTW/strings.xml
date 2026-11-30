@@ -938,6 +938,12 @@
     <string name="player_capture_saved">已儲存到相簿</string>
     <string name="player_capture_failed">擷取失敗，請重試</string>
 
+    <string name="player_asr_debug">聽譯測試（匯出 WAV）</string>
+    <string name="asr_debug_started">聽譯測試已開始，完成後請見日誌</string>
+    <string name="asr_debug_done">聽譯完成：%1$d 段，WAV 在 Download/Hanime/asr</string>
+    <string name="asr_debug_failed">聽譯失敗，原因請見日誌</string>
+    <string name="asr_debug_missing_model">聽譯模型缺失，請依日誌提示放置模型</string>
+
     <string name="player_resize_mode">畫面比例</string>
     <string name="player_resize_fit">適應</string>
     <string name="player_resize_crop">裁切</string>

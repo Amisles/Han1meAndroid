@@ -938,6 +938,12 @@
     <string name="player_capture_saved">Frame saved to gallery</string>
     <string name="player_capture_failed">Capture failed, try again</string>
 
+    <string name="player_asr_debug">ASR test (export WAV)</string>
+    <string name="asr_debug_started">ASR test started, check the logs when it finishes</string>
+    <string name="asr_debug_done">ASR done: %1$d segments, WAV in Download/Hanime/asr</string>
+    <string name="asr_debug_failed">ASR failed, see the logs</string>
+    <string name="asr_debug_missing_model">ASR models are missing, follow the paths in the logs</string>
+
     <string name="player_resize_mode">Aspect</string>
     <string name="player_resize_fit">Fit</string>
     <string name="player_resize_crop">Crop</string>

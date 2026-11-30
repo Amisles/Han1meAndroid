@@ -142,7 +142,8 @@ internal fun BoxScope.PlayerControls(
     onSetAbEnd: () -> Unit = {},
     onClearAbLoop: () -> Unit = {},
     onStepFrame: (Boolean) -> Unit = {},
-    onCaptureFrame: (() -> Unit)? = null
+    onCaptureFrame: (() -> Unit)? = null,
+    onAsrDebug: (() -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
@@ -640,6 +641,25 @@ internal fun BoxScope.PlayerControls(
                         onClick = {
                             onShowMoreMenuChange(false)
                             onCaptureFrame()
+                        },
+                        modifier = Modifier.height(40.dp)
+                    )
+                }
+
+                if (onAsrDebug != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.player_asr_debug),
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        onClick = {
+                            onShowMoreMenuChange(false)
+                            onAsrDebug()
                         },
                         modifier = Modifier.height(40.dp)
                     )

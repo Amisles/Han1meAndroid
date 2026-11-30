@@ -153,7 +153,9 @@ fun VideoPlayer(
     subtitleSwitching: Boolean = false,
     onSubtitleLangChange: (String) -> Unit = {},
     // 递增即要求换用新的 initialSourceUrl：换字幕语种后直链变了，进度留在原处
-    sourceReloadToken: Int = 0
+    sourceReloadToken: Int = 0,
+    // 听译调试入口：非空时「更多」菜单里出现一项，由调用方决定是否提供（受 AppFeatures 控制）
+    onAsrDebug: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -872,6 +874,7 @@ fun VideoPlayer(
                 },
                 onResizeModeChange = { appPrefs.setPlayerResizeMode(it) },
                 onBuildPipParams = { buildPipParams() },
+                onAsrDebug = onAsrDebug,
                 abLoop = abLoop,
                 onSetAbStart = {
                     abLoop = PlayerAbLoop(startMs = exoPlayer.currentPosition)

@@ -57,6 +57,7 @@ internal fun DetailVideoPlayer(
     subtitleSwitching: Boolean = false,
     onSubtitleLangChange: (String) -> Unit = {},
     sourceReloadToken: Int = 0,
+    onAsrDebug: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val appPrefs = LocalAppPreferences.current
@@ -103,6 +104,7 @@ internal fun DetailVideoPlayer(
         subtitleSwitching = subtitleSwitching,
         onSubtitleLangChange = onSubtitleLangChange,
         sourceReloadToken = sourceReloadToken,
+        onAsrDebug = onAsrDebug,
         modifier = modifier
     )
 }
