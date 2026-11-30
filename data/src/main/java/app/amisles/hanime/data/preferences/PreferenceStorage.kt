@@ -74,23 +74,19 @@ class PreferenceStorage @Inject constructor(
     /**
      * 异步提交；用于可容忍进程在写盘前被杀的普通设置。
      *
-     * apply 只保证内存态生效，磁盘失败不可见；这里在同一写线程补一次 commit 校验，
-     * 让设置页能区分「已保存」和「仅当前进程有效」。
+     * 只把同步阶段的异常视为失败：apply 的磁盘结果拿不到，为此补一次 commit 校验会让每次
+     * 设置写入都多一次 fsync，且校验失败并不代表设置没生效。
      */
     fun write(block: SharedPreferences.Editor.() -> Unit) {
         runCatching {
             val editor = prefs.edit()
             editor.block()
             editor.apply()
+        }.onSuccess {
+            _writeFailed.value = false
         }.onFailure { e ->
             _writeFailed.value = true
             AppLogger.logError("Preferences", "偏好写入失败: ${e.message}", e)
-        }
-        preferencesScope.launch {
-            // 只校验热存储：SplitPreferences 的 commit 会连带空写加密存储，未就绪时会把正常设置误判为失败。
-            val hot = appContext.getSharedPreferences(PreferenceKeys.HOT_NAME, Context.MODE_PRIVATE)
-            val committed = runCatching { hot.edit().commit() }.getOrDefault(false)
-            _writeFailed.value = !committed
         }
     }
 

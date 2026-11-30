@@ -501,23 +501,36 @@ internal suspend fun DownloadTransferHost.downloadFileChunked(
                         )
                         if (watchdogRebuilt > 0) watchdogCount.incrementAndGet()
                     }
-                    synchronized(lock) {
+                    // 先拷贝快照再释放 lock，避免持锁做 fsync 阻塞 worker 登记块完成
+                    val pendingPersist = synchronized(lock) {
                         val done = completedChunks.get()
                         // 位图表落盘：每 5s 一次，但有块完成时立即落盘 —— 块边界才是「丢进度重下代价
                         // 变大」的时刻，而高频 write+delete+rename 会与数据写抢 IO。
                         if (done != lastPersistedDone || now - lastBitmapPersist > PARTMAP_PERSIST_MS) {
                             lastBitmapPersist = now
                             lastPersistedDone = done
-                            // 先拷贝快照再释放 lock，避免持锁做 fsync 阻塞 worker 登记块完成
-                            val snapshot = chunkDone.copyOf()
-                            val partialSnapshot = currentChunkBytes(chunkCount, chunkDownloaded)
-                            partmapWriteLock.withLock { writePartmap(partmapFile, chunkCount, snapshot, partialSnapshot) }
+                            chunkDone.copyOf() to currentChunkBytes(chunkCount, chunkDownloaded)
+                        } else {
+                            null
+                        }
+                    }
+                    if (pendingPersist != null) {
+                        partmapWriteLock.withLock {
+                            writePartmap(
+                                partmapFile,
+                                chunkCount,
+                                pendingPersist.first,
+                                pendingPersist.second
+                            )
                         }
                     }
                 }
                 if (outputFile.exists()) {
-                    synchronized(lock) {
-                        writePartmap(partmapFile, chunkCount, chunkDone, currentChunkBytes(chunkCount, chunkDownloaded))
+                    val finalSnapshot = synchronized(lock) {
+                        chunkDone.copyOf() to currentChunkBytes(chunkCount, chunkDownloaded)
+                    }
+                    partmapWriteLock.withLock {
+                        writePartmap(partmapFile, chunkCount, finalSnapshot.first, finalSnapshot.second)
                     }
                 }
             }

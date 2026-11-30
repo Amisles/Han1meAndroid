@@ -42,7 +42,8 @@ internal class DownloadQueueScheduler(
 
     fun startNextPendingTask() {
         // 闸门判定含跨进程读取（粘性广播 / ConnectivityManager），必须在锁外
-        if (!gate.evaluate().allowed) return
+        val gateOpen = gate.evaluate().allowed
+        if (!gateOpen) return
         // 只在锁内做内存判定（挑任务 + 快速失败），磁盘 I/O 全部移到锁外。
         // tasksById / downloadJobs 均为 ConcurrentHashMap，分散读取不会撕裂。
         val tried = HashSet<Int>()
@@ -59,6 +60,7 @@ internal class DownloadQueueScheduler(
                 startTask(
                     candidate,
                     plan,
+                    gateOpen = gateOpen,
                     expectedStatus = DownloadStatus.PENDING,
                     scheduledPauseEpoch = epochAtSchedule
                 )
@@ -78,6 +80,7 @@ internal class DownloadQueueScheduler(
     fun startTask(
         task: DownloadTask,
         plan: ResumePlan,
+        gateOpen: Boolean,
         expectedStatus: DownloadStatus? = null,
         scheduledPauseEpoch: Long = -1L
     ) {
@@ -98,9 +101,9 @@ internal class DownloadQueueScheduler(
             )
             return
         }
-        // 闸门关闭时不占槽位、不启动：任务保持 PENDING，由条件变化或网络恢复重新拾起
-        val gateState = gate.evaluate()
-        if (!gateState.allowed) {
+        // 闸门关闭时不占槽位、不启动：任务保持 PENDING，由条件变化或网络恢复重新拾起。
+        // 结论由调用方在锁外求值后传入 —— 闸门要读粘性广播与 ConnectivityManager，不能持锁做跨进程调用。
+        if (!gateOpen) {
             if (task.status != DownloadStatus.PENDING) {
                 updater.update(task.id) { it.copy(status = DownloadStatus.PENDING) }
             }
@@ -270,6 +273,7 @@ internal class DownloadQueueScheduler(
         budget.updateLimit(maxConcurrent)
         AppLogger.log("DownloadManager", "并发下载数已更新为: ${budget.limit}")
 
+        val gateOpen = gate.evaluate().allowed
         // 锁内挑任务、锁外推导续传起点，避免批量启动时长时间持锁阻塞主线程
         while (budget.activeCount < budget.limit) {
             val candidate = store.lock.withLock { pickPendingTaskLocked(exclude = emptySet()) }
@@ -280,6 +284,7 @@ internal class DownloadQueueScheduler(
                 startTask(
                     candidate,
                     plan,
+                    gateOpen = gateOpen,
                     expectedStatus = DownloadStatus.PENDING,
                     scheduledPauseEpoch = epochAtSchedule
                 )

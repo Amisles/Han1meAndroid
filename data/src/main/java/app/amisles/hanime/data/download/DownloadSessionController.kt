@@ -71,6 +71,8 @@ internal class DownloadSessionController(
         var deferredResumeTask: DownloadTask? = null
         var createdTaskId: Int? = null
 
+        // 闸门求值要读粘性广播与 ConnectivityManager，必须落在 store.lock 之外
+        val gateOpen = gate.evaluate().allowed
         store.lock.withLock {
             // 去重必须按「文件身份」而非 (url, quality)：downloadUrl 是带时效签名的 CDN 直链，
             // 重新拉取画质页会得到不同 url；而落盘路径由 (title, quality, videoId) 决定。若不按
@@ -112,7 +114,12 @@ internal class DownloadSessionController(
             AppLogger.log("DownloadManager", "Starting download $taskId: $title ($quality)")
 
             // 新建任务此刻必然是 PENDING；若开跑前被暂停，启动复核会放弃
-            scheduler.startTask(task, ResumePlan(), expectedStatus = DownloadStatus.PENDING)
+            scheduler.startTask(
+                task,
+                ResumePlan(),
+                gateOpen = gateOpen,
+                expectedStatus = DownloadStatus.PENDING
+            )
             createdTaskId = taskId
         }
 
@@ -124,6 +131,7 @@ internal class DownloadSessionController(
                 scheduler.startTask(
                     task,
                     plan,
+                    gateOpen = gateOpen,
                     expectedStatus = task.status,
                     scheduledPauseEpoch = epochAtSchedule
                 )
@@ -155,9 +163,7 @@ internal class DownloadSessionController(
     }
 
     fun resumeDownload(taskId: Int) {
-        store.lock.withLock {
-            resumeInternal(taskId)
-        }
+        resumeInternal(taskId)
     }
 
     /**
@@ -172,10 +178,12 @@ internal class DownloadSessionController(
         val expectedStatus = task.status
         val epochAtSchedule = store.pauseEpochOf(taskId)
         val plan = resolver.derive(task)
+        val gateOpen = gate.evaluate().allowed
         store.lock.withLock {
             scheduler.startTask(
                 task,
                 plan,
+                gateOpen = gateOpen,
                 expectedStatus = expectedStatus,
                 scheduledPauseEpoch = epochAtSchedule
             )
@@ -223,6 +231,7 @@ internal class DownloadSessionController(
         val paused = store.lock.withLock {
             store.tasksById.values.filter { it.status == DownloadStatus.PAUSED }.map { it.id }
         }
+        val gateOpen = gate.evaluate().allowed
         paused.forEach { id ->
             val task = store.tasksById[id] ?: return@forEach
             // 取号后再推导：期间用户若暂停（哪怕对象本来就是 PAUSED，status 不会变）或点了
@@ -233,6 +242,7 @@ internal class DownloadSessionController(
                 scheduler.startTask(
                     task,
                     plan,
+                    gateOpen = gateOpen,
                     expectedStatus = DownloadStatus.PAUSED,
                     scheduledPauseEpoch = epochAtSchedule
                 )
@@ -250,6 +260,7 @@ internal class DownloadSessionController(
         val failedIds = store.lock.withLock {
             store.tasksById.values.filter { it.status == DownloadStatus.FAILED }.map { it.id }
         }
+        val gateOpen = gate.evaluate().allowed
         failedIds.forEach { id ->
             val task = store.tasksById[id] ?: return@forEach
             val epochAtSchedule = store.pauseEpochOf(id)
@@ -260,6 +271,7 @@ internal class DownloadSessionController(
                 scheduler.startTask(
                     current,
                     plan,
+                    gateOpen = gateOpen,
                     expectedStatus = DownloadStatus.FAILED,
                     scheduledPauseEpoch = epochAtSchedule
                 )

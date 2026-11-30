@@ -27,6 +27,11 @@ import dagger.hilt.android.AndroidEntryPoint
 import java.util.concurrent.ConcurrentHashMap
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * 下载前台服务：在通知栏显示下载进度，支持后台下载。
@@ -98,6 +103,14 @@ class DownloadService : Service() {
     )
 
     private val activeTasks = ConcurrentHashMap<Int, ActiveTask>()
+
+    /**
+     * 通知动作的执行作用域。
+     *
+     * 暂停/重试/续传要读位图表、走调度锁并跨进程求值闸门，不能留在 onStartCommand 的主线程里。
+     */
+    private val actionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     /**
      * 当前占据前台通知的任务 id；-1 表示「服务未处于前台」。
      *
@@ -193,13 +206,11 @@ class DownloadService : Service() {
 
         when {
             action == ACTION_PAUSE_ALL -> {
-                downloads.pauseAll()
-                stopSelfResult(startId)
+                runServiceAction(startId) { downloads.pauseAll() }
                 return START_NOT_STICKY
             }
             action == ACTION_RETRY_FAILED -> {
-                downloads.retryAllFailed()
-                stopSelfResult(startId)
+                runServiceAction(startId) { downloads.retryAllFailed() }
                 return START_NOT_STICKY
             }
             else -> {}
@@ -229,13 +240,11 @@ class DownloadService : Service() {
         when {
             action == ACTION_REMOVE_TASK -> handleRemove(taskId, startId)
             action == ACTION_RESUME_TASK -> {
-                downloads.resumeDownload(taskId)
-                stopSelfResult(startId)
+                runServiceAction(startId) { downloads.resumeDownload(taskId) }
                 return START_NOT_STICKY
             }
             action == ACTION_CANCEL_TASK -> {
-                downloads.cancelDownload(taskId)
-                stopSelfResult(startId)
+                runServiceAction(startId) { downloads.cancelDownload(taskId) }
                 return START_NOT_STICKY
             }
             stale -> handleCurrentTask(taskId, startId)
@@ -255,6 +264,16 @@ class DownloadService : Service() {
         // 锁状态统一在此按「是否仍有真实传输」收敛，任何分支提前返回漏放都会被兜住
         syncTransferLocks()
         return START_NOT_STICKY
+    }
+
+    /** 动作结束后必须归还 startId，否则服务会一直保持启动态。 */
+    private fun runServiceAction(startId: Int, action: () -> Unit) {
+        actionScope.launch {
+            runCatching(action).onFailure { e ->
+                AppLogger.logError("DownloadService", "通知动作执行失败: ${e.message}", e)
+            }
+            stopSelfResult(startId)
+        }
     }
 
     private fun ensureForeground(
@@ -313,6 +332,7 @@ class DownloadService : Service() {
 
     override fun onDestroy() {        // 服务生命周期终点是锁释放的最后一道兜底
         releaseTransferLocks()
+        actionScope.cancel()
         super.onDestroy()
     }
 
