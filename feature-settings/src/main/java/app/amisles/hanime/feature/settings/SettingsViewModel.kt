@@ -5,10 +5,12 @@ import android.os.Build
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.amisles.hanime.domain.model.LocalModelStatus
 import app.amisles.hanime.domain.repository.AppLockResult
 import app.amisles.hanime.domain.repository.AppLockSettings
 import app.amisles.hanime.domain.repository.VideoDetailCacheRepository
 import app.amisles.hanime.domain.remote.CloudflareChallenge
+import app.amisles.hanime.domain.repository.ModelRepository
 import app.amisles.hanime.domain.repository.PersistenceHealth
 import app.amisles.hanime.domain.repository.SessionRepository
 import app.amisles.hanime.domain.repository.SettingsRepository
@@ -76,8 +78,18 @@ class SettingsViewModel @Inject constructor(
     private val session: SessionRepository,
     private val videoDetailCache: VideoDetailCacheRepository,
     private val persistenceHealth: PersistenceHealth,
-    private val appLock: AppLockSettings
+    private val appLock: AppLockSettings,
+    private val models: ModelRepository
 ) : AndroidViewModel(app) {
+
+    /** 视频翻译用的本机模型：听译与翻译两类，下载状态随模型管理器更新。 */
+    val localModels: StateFlow<List<LocalModelStatus>> = models.models
+
+    fun downloadModel(modelId: String) = models.download(modelId)
+
+    fun cancelModelDownload(modelId: String) = models.cancel(modelId)
+
+    fun deleteModel(modelId: String) = models.delete(modelId)
 
     private val _events = MutableSharedFlow<SettingsUiEvent>(
         replay = 0,

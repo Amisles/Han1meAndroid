@@ -8,7 +8,13 @@ import app.amisles.hanime.domain.model.DownloadGateState
 import app.amisles.hanime.domain.model.DownloadRenameResult
 import app.amisles.hanime.domain.model.DownloadStorageInfo
 import app.amisles.hanime.domain.model.DownloadTask
+import app.amisles.hanime.domain.model.LocalModelStatus
+import app.amisles.hanime.domain.model.StartTranslationResult
+import app.amisles.hanime.domain.model.TranslationRequest
+import app.amisles.hanime.domain.model.VideoTranslationJob
 import app.amisles.hanime.domain.repository.DownloadRepository
+import app.amisles.hanime.domain.repository.ModelRepository
+import app.amisles.hanime.domain.repository.VideoTranslationRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,9 +31,29 @@ private const val MAX_MIGRATION_BYTES = 64L * 1024 * 1024
 
 @HiltViewModel
 class DownloadViewModel @Inject constructor(
-    private val downloads: DownloadRepository
+    private val downloads: DownloadRepository,
+    private val models: ModelRepository,
+    private val translations: VideoTranslationRepository
 ) : ViewModel() {
     val tasks: StateFlow<List<DownloadTask>> = downloads.tasks
+
+    /** 可下载模型与其安装状态：翻译入口只在两类模型都就绪时出现。 */
+    val localModels: StateFlow<List<LocalModelStatus>> = models.models
+
+    val translationJobs: StateFlow<Map<String, VideoTranslationJob>> = translations.jobs
+
+    fun startTranslation(task: DownloadTask, asrModelId: String, translationModelId: String): StartTranslationResult =
+        translations.start(
+            TranslationRequest(
+                videoId = task.videoId,
+                title = task.title,
+                sourcePath = task.filePath,
+                asrModelId = asrModelId,
+                translationModelId = translationModelId
+            )
+        )
+
+    fun cancelTranslation(videoId: String) = translations.cancel(videoId)
 
     /** 调度闸门：以 blocked / blockedReasons 表示是否因条件不满足而阻塞，用于列表顶部提示。 */
     val gateState: StateFlow<DownloadGateState> = downloads.gateState

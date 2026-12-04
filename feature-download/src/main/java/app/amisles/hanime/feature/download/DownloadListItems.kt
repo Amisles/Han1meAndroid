@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -44,6 +46,10 @@ import app.amisles.hanime.domain.model.DownloadTask
 import app.amisles.hanime.core.common.util.formatBytes
 import app.amisles.hanime.core.ui.R
 import app.amisles.hanime.domain.model.DownloadErrorCode
+import app.amisles.hanime.domain.model.TranslationError
+import app.amisles.hanime.domain.model.TranslationStage
+import app.amisles.hanime.domain.model.TranslationStatus
+import app.amisles.hanime.domain.model.VideoTranslationJob
 import app.amisles.hanime.core.ui.components.PrivacyAwareAsyncImage
 import app.amisles.hanime.core.ui.theme.surfaceEdge
 import coil3.compose.AsyncImage
@@ -70,6 +76,8 @@ internal data class DownloadItemActions(
     val onRenameClick: () -> Unit = {},
     val onDeleteClick: () -> Unit = {},
     val onMoveToFront: () -> Unit = {},
+    val onTranslateClick: (() -> Unit)? = null,
+    val onCancelTranslationClick: (() -> Unit)? = null,
 )
 
 @Composable
@@ -115,6 +123,7 @@ internal fun DownloadTaskItem(
     actions: DownloadItemActions,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
+    translation: VideoTranslationJob? = null,
 ) {
     val progress = if (task.totalBytes > 0) {
         task.downloadedBytes.toFloat() / task.totalBytes.toFloat()
@@ -245,6 +254,34 @@ internal fun DownloadTaskItem(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 3.dp)
                 )
+                if (translation != null) {
+                    Text(
+                        text = translationStatusText(translation),
+                        fontSize = 10.sp,
+                        color = if (translation.status == TranslationStatus.FAILED) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                    if (translation.isActive) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .height(3.dp)
+                                .background(MaterialTheme.colorScheme.background, RoundedCornerShape(2.dp))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(translation.progress.coerceIn(0f, 1f))
+                                    .height(3.dp)
+                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
+                            )
+                        }
+                    }
+                }
             } else if (task.status == DownloadStatus.PENDING) {
                 Text(
                     text = stringResource(R.string.download_pending),
@@ -349,6 +386,36 @@ internal fun DownloadTaskItem(
                     }
                 }
 
+                // 进行中的翻译优先占位：此时再点一次只会被排队逻辑拒绝，不如直接给取消
+                if (translation?.isActive == true && actions.onCancelTranslationClick != null) {
+                    IconButton(
+                        onClick = actions.onCancelTranslationClick!!,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.translate_cancel),
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                } else if (translation?.isActive != true &&
+                    task.status == DownloadStatus.COMPLETED &&
+                    actions.onTranslateClick != null
+                ) {
+                    IconButton(
+                        onClick = actions.onTranslateClick!!,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Translate,
+                            contentDescription = stringResource(R.string.download_translate),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
                 // 重命名只对成品文件有意义：未完成的文件由下载流程按命名规则继续写入
                 if (task.status == DownloadStatus.COMPLETED) {
                     IconButton(
@@ -401,6 +468,33 @@ internal fun resolutionLabel(quality: String): String {
         "720" in bare -> "720p"
         "480" in bare -> "480p"
         else -> quality
+    }
+}
+
+/** 翻译状态文案：阶段与百分比都由任务本身给出，界面不再猜测。 */
+@Composable
+private fun translationStatusText(job: VideoTranslationJob): String {
+    val percent = (job.progress.coerceIn(0f, 1f) * 100).toInt()
+    return when (job.status) {
+        TranslationStatus.QUEUED -> stringResource(R.string.translate_state_queued)
+        TranslationStatus.RUNNING -> when (job.stage) {
+            TranslationStage.PREPARING,
+            TranslationStage.RECOGNIZING -> stringResource(R.string.translate_state_recognizing, percent)
+
+            TranslationStage.TRANSLATING -> stringResource(R.string.translate_state_translating, percent)
+            TranslationStage.BURNING -> stringResource(R.string.translate_state_burning, percent)
+        }
+
+        TranslationStatus.COMPLETED -> stringResource(R.string.translate_state_completed)
+        TranslationStatus.FAILED -> when (job.error) {
+            TranslationError.SOURCE_MISSING -> stringResource(R.string.translate_error_source_missing)
+            TranslationError.NO_AUDIO -> stringResource(R.string.translate_error_no_audio)
+            TranslationError.NO_SPEECH -> stringResource(R.string.translate_error_no_speech)
+            TranslationError.UNSUPPORTED_VIDEO -> stringResource(R.string.translate_error_unsupported_video)
+            TranslationError.FAILED, null -> stringResource(R.string.translate_error_failed)
+        }
+
+        TranslationStatus.CANCELLED -> stringResource(R.string.translate_state_cancelled)
     }
 }
 

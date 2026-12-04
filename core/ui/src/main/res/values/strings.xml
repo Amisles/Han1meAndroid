@@ -1362,4 +1362,35 @@
     <string name="app_lock_confirm_mismatch">两次输入不一致</string>
     <string name="privacy_media_title">正在播放</string>
     <string name="cd_backspace">退格</string>
+
+    <string name="settings_asr_model">听译模型</string>
+    <string name="settings_mt_model">翻译模型</string>
+    <string name="model_status_not_installed">未下载</string>
+    <string name="model_status_downloading">下载中 %1$d%%</string>
+    <string name="model_status_installed">已下载</string>
+    <string name="model_status_failed">下载失败，请重试</string>
+    <string name="model_action_download">下载</string>
+    <string name="model_action_cancel">取消下载</string>
+    <string name="model_size">约 %1$s</string>
+    <string name="model_dialog_hint">模型体积较大，建议在 Wi-Fi 下下载；两个模型都就绪后才能在下载页翻译已下载的视频。</string>
+    <string name="download_translate">翻译</string>
+    <string name="translate_sheet_title">翻译已下载视频</string>
+    <string name="translate_sheet_asr">听译模型</string>
+    <string name="translate_sheet_mt">翻译模型</string>
+    <string name="translate_sheet_confirm">开始翻译</string>
+    <string name="translate_sheet_empty">请先在设置页下载听译模型与翻译模型</string>
+    <string name="translate_state_queued">排队中</string>
+    <string name="translate_state_recognizing">识别中 %1$d%%</string>
+    <string name="translate_state_translating">翻译中 %1$d%%</string>
+    <string name="translate_state_burning">压制中 %1$d%%</string>
+    <string name="translate_state_completed">已导出</string>
+    <string name="translate_state_failed">翻译失败</string>
+    <string name="translate_state_cancelled">已取消</string>
+    <string name="translate_error_source_missing">原视频文件不存在</string>
+    <string name="translate_error_no_audio">这段视频没有音轨</string>
+    <string name="translate_error_no_speech">没有识别出对白</string>
+    <string name="translate_error_unsupported_video">暂不支持这种视频（旋转画面或编码格式）</string>
+    <string name="translate_error_failed">翻译失败，请重试</string>
+    <string name="translate_started">已开始翻译，进度见下载卡片</string>
+    <string name="translate_cancel">取消翻译</string>
 </resources>

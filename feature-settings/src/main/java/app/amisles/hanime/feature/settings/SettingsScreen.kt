@@ -45,6 +45,8 @@ import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.ScreenRotation
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -76,6 +78,7 @@ import app.amisles.hanime.core.ui.util.AppSnackbar
 import app.amisles.hanime.core.ui.components.ScreenHeader
 import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 import app.amisles.hanime.core.ui.R
+import app.amisles.hanime.domain.model.ModelKind
 import app.amisles.hanime.domain.repository.SettingsRepository
 import app.amisles.hanime.core.ui.components.SettingsGroupCard
 import app.amisles.hanime.core.ui.components.SettingsGroupDivider
@@ -197,6 +200,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val appPrefs = LocalAppPreferences.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val localModels by viewModel.localModels.collectAsStateWithLifecycle()
     val blockedAuthors by appPrefs.blockedAuthorsFlow.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
@@ -232,6 +236,7 @@ fun SettingsScreen(
     }
 
     var showStoragePathDialog by remember { mutableStateOf(false) }
+    var modelDialogId by remember { mutableStateOf<String?>(null) }
     var longPressMenuExpanded by remember { mutableStateOf(false) }
     var detailCacheLimitMenuExpanded by remember { mutableStateOf(false) }
 
@@ -392,6 +397,27 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+
+            // 视频翻译模型：目录由 data 层的模型清单给出，这里只按顺序铺行
+            if (localModels.isNotEmpty()) {
+                SettingsGroupCard {
+                    localModels.forEachIndexed { index, status ->
+                        if (index > 0) SettingsGroupDivider()
+                        SettingsNavRow(
+                            icon = if (status.model.kind == ModelKind.ASR) {
+                                Icons.Outlined.Mic
+                            } else {
+                                Icons.Outlined.Translate
+                            },
+                            title = status.model.displayName,
+                            subtitle = modelSubtitle(status),
+                            onClick = { modelDialogId = status.model.id }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             // 隐私
             SettingsGroupCard {
@@ -690,6 +716,26 @@ fun SettingsScreen(
                 }
             },
             containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+
+    val modelDialogStatus = localModels.firstOrNull { it.model.id == modelDialogId }
+    if (modelDialogStatus != null) {
+        ModelDownloadDialog(
+            status = modelDialogStatus,
+            onDownload = {
+                viewModel.downloadModel(modelDialogStatus.model.id)
+                modelDialogId = null
+            },
+            onCancelDownload = {
+                viewModel.cancelModelDownload(modelDialogStatus.model.id)
+                modelDialogId = null
+            },
+            onDelete = {
+                viewModel.deleteModel(modelDialogStatus.model.id)
+                modelDialogId = null
+            },
+            onDismiss = { modelDialogId = null }
         )
     }
 
