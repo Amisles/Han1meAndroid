@@ -4,43 +4,29 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.amisles.hanime.domain.repository.DownloadRepository
 import app.amisles.hanime.core.ui.R
-import app.amisles.hanime.core.ui.util.AppSnackbar
 import app.amisles.hanime.core.ui.util.ErrorMapper
 import app.amisles.hanime.domain.model.extractVideoId
 import app.amisles.hanime.domain.repository.AccountRepository
-import app.amisles.hanime.domain.repository.AsrRepository
 import app.amisles.hanime.domain.repository.ContentRepository
 import app.amisles.hanime.domain.repository.LibraryRepository
 import app.amisles.hanime.domain.repository.PlayerSettings
-import app.amisles.hanime.domain.repository.EpisodeTranslator
 import app.amisles.hanime.domain.repository.SessionRepository
-import app.amisles.hanime.domain.repository.SubtitleRepository
-import app.amisles.hanime.domain.repository.TranslationRepository
-import app.amisles.hanime.domain.model.AsrAudioSource
-import app.amisles.hanime.domain.model.SubtitleCue
 import app.amisles.hanime.domain.model.DownloadQuality
-import app.amisles.hanime.domain.model.DownloadStatus
 import app.amisles.hanime.domain.model.StartDownloadResult
-import app.amisles.hanime.domain.model.TranslationModelState
 import app.amisles.hanime.domain.model.VideoDetail
 import app.amisles.hanime.domain.model.VideoDetailEvent
 import app.amisles.hanime.core.common.util.AppLogger
 import app.amisles.hanime.core.common.extension.redactUrlForLog
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import android.content.Context
-import java.io.File
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -54,10 +40,6 @@ class DetailViewModel @Inject constructor(
     private val account: AccountRepository,
     private val session: SessionRepository,
     private val downloads: DownloadRepository,
-    private val translation: TranslationRepository,
-    private val asr: AsrRepository,
-    private val episodeTranslator: EpisodeTranslator,
-    private val subtitles: SubtitleRepository,
     private val playerSettings: PlayerSettings,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -100,23 +82,6 @@ class DetailViewModel @Inject constructor(
     val isSubscribing: StateFlow<Boolean> = subscriptionActions.isSubscribing
     val subscribeError: StateFlow<SubscribeError?> = subscriptionActions.error
 
-    val realtimeTranslationAvailable: StateFlow<Boolean> = translation.modelStateFlow
-        .map { it is TranslationModelState.Ready }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = translation.modelStateFlow.value is TranslationModelState.Ready
-        )
-
-    private var asrJob: Job? = null
-    private var episodeJob: Job? = null
-
-    private val _subtitleCues = MutableStateFlow<List<SubtitleCue>>(emptyList())
-    val subtitleCues: StateFlow<List<SubtitleCue>> = _subtitleCues.asStateFlow()
-
-    private val _subtitlesVisible = MutableStateFlow(false)
-    val subtitlesVisible: StateFlow<Boolean> = _subtitlesVisible.asStateFlow()
-
     private var currentVideoId: String = ""
     private var currentVideoUrl: String = ""
 
@@ -150,7 +115,6 @@ class DetailViewModel @Inject constructor(
         currentVideoId = extractVideoId(videoUrl)
         currentVideoUrl = videoUrl
         videoSwitch.switchTo(currentVideoId)
-        refreshSubtitles()
 
         // 切换视频时清空本 VM 的画质、加载态与稍后观看态，使新视频可被重新加载。
         // 订阅态不在这里复位，由 MainInfo 事件按新视频的 subscribeStatus 重新推导。
@@ -304,110 +268,6 @@ class DetailViewModel @Inject constructor(
     suspend fun getSavedPlaybackPosition(videoId: String): Long =
         libraryActions.savedPosition(videoId)
 
-    /**
-     * 听译调试：把当前视频的音轨解成 WAV 并逐句识别，结果只写日志。
-     *
-     * 音轨优先取已下载的成品文件（离线、不占流量），没有下载时才回落到站点给的最优直链。
-     * 入口受 [app.amisles.hanime.core.common.AppFeatures.ASR_DEBUG_ENABLED] 控制。
-     */
-    fun startAsrDebug() {
-        if (asrJob?.isActive == true) return
-        val videoId = currentVideoId
-        if (videoId.isBlank()) return
-        val title = _videoDetail.value?.title.orEmpty()
-        asrJob = viewModelScope.launch(Dispatchers.IO) {
-            AppSnackbar.show(context.getString(R.string.asr_debug_started))
-            if (asr.missingModelFiles().isNotEmpty()) {
-                AppSnackbar.show(context.getString(R.string.asr_debug_missing_model))
-                return@launch
-            }
-            val source = resolveAsrSource(videoId)
-            if (source == null) {
-                AppLogger.log(TAG, "听译调试：没有可用的音轨来源，videoId=" + videoId)
-                AppSnackbar.show(context.getString(R.string.asr_debug_failed))
-                return@launch
-            }
-            val outcome = asr.transcribe(source, title, ASR_DEBUG_MAX_SECONDS)
-            AppSnackbar.show(
-                if (outcome.ok) {
-                    context.getString(R.string.asr_debug_done, outcome.segments.size)
-                } else {
-                    context.getString(R.string.asr_debug_failed)
-                }
-            )
-        }
-    }
-
-    /**
-     * 整片听译：解音轨 → 识别 → 逐句翻译 → 落库，完成后自动打开字幕。
-     *
-     * 首次要跑几分钟，期间只在日志里给进度；二次进入直接读库。
-     */
-    fun translateEpisode() {
-        if (episodeJob?.isActive == true) return
-        val videoId = currentVideoId
-        if (videoId.isBlank()) return
-        val title = _videoDetail.value?.title.orEmpty()
-        episodeJob = viewModelScope.launch(Dispatchers.IO) {
-            AppSnackbar.show(context.getString(R.string.subtitle_translate_started))
-            if (episodeTranslator.missingModelFiles().isNotEmpty()) {
-                AppSnackbar.show(context.getString(R.string.subtitle_translate_missing_model))
-                return@launch
-            }
-            val source = resolveAsrSource(videoId)
-            if (source == null) {
-                AppLogger.log(TAG, "听译：没有可用的音轨来源，videoId=" + videoId)
-                AppSnackbar.show(context.getString(R.string.subtitle_translate_failed))
-                return@launch
-            }
-            val result = episodeTranslator.translateEpisode(source, videoId, title) { done, total ->
-                AppLogger.log(TAG, "字幕进度 " + done + "/" + total)
-            }
-            if (result.ok) {
-                refreshSubtitles()
-                _subtitlesVisible.value = true
-                AppSnackbar.show(context.getString(R.string.subtitle_translate_done, result.cueCount))
-            } else {
-                AppSnackbar.show(context.getString(R.string.subtitle_translate_failed))
-            }
-        }
-    }
-
-    fun toggleSubtitles() {
-        if (_subtitleCues.value.isEmpty()) return
-        _subtitlesVisible.value = !_subtitlesVisible.value
-    }
-
-    /** 读本视频已缓存的字幕；有字幕时默认打开（用户关掉后仍保持关闭，直到换片）。 */
-    private fun refreshSubtitles() {
-        val videoId = currentVideoId
-        if (videoId.isBlank()) {
-            _subtitleCues.value = emptyList()
-            _subtitlesVisible.value = false
-            return
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            val cues = runCatching { subtitles.cues(videoId) }.getOrDefault(emptyList())
-            if (videoId != currentVideoId) return@launch
-            _subtitleCues.value = cues
-            _subtitlesVisible.value = cues.isNotEmpty()
-        }
-    }
-
-    private suspend fun resolveAsrSource(videoId: String): AsrAudioSource? {
-        val localFile = downloads.tasks.value.firstOrNull { task ->
-            task.videoId == videoId && task.status == DownloadStatus.COMPLETED &&
-                task.filePath.isNotBlank() && File(task.filePath).isFile
-        }?.filePath
-        if (localFile != null) return AsrAudioSource.LocalFile(localFile)
-        val best = content.getDownloadQualities(videoId, "").getOrNull().orEmpty()
-            .maxByOrNull { resolutionRank(it.resolution) }
-            ?: return null
-        return AsrAudioSource.RemoteUrl(best.downloadUrl)
-    }
-
-    private fun resolutionRank(resolution: String): Int =
-        Regex("(\\d+)").find(resolution)?.groupValues?.get(1)?.toIntOrNull() ?: 0
     private var refreshingSources = false
 
     fun refreshVideoSources() {
@@ -457,11 +317,6 @@ class DetailViewModel @Inject constructor(
     /** 清除订阅操作的错误状态。 */
     fun clearSubscribeError() {
         subscriptionActions.clearError()
-    }
-
-    private companion object {
-        const val TAG = "ASR"
-        const val ASR_DEBUG_MAX_SECONDS = 300
     }
 }
 

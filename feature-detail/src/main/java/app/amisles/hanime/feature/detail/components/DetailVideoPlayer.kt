@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
 import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 import app.amisles.hanime.core.ui.R
-import app.amisles.hanime.domain.model.SubtitleCue
 import app.amisles.hanime.domain.model.VideoDetail
 import app.amisles.hanime.domain.model.withoutBlockedAuthors
 import app.amisles.hanime.feature.detail.util.pickInitialSourceUrl
@@ -53,16 +52,10 @@ internal fun DetailVideoPlayer(
     onRelatedVideoClick: (String) -> Unit = {},
     mediaId: String = "",
     showNavButtons: Boolean = true,
-    realtimeTranslationAvailable: Boolean = false,
     subtitleLang: String = "",
     subtitleSwitching: Boolean = false,
     onSubtitleLangChange: (String) -> Unit = {},
     sourceReloadToken: Int = 0,
-    onAsrDebug: (() -> Unit)? = null,
-    subtitleCues: List<SubtitleCue> = emptyList(),
-    subtitlesVisible: Boolean = false,
-    onToggleSubtitles: (() -> Unit)? = null,
-    onTranslateSubtitles: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val appPrefs = LocalAppPreferences.current
@@ -104,16 +97,10 @@ internal fun DetailVideoPlayer(
         relatedVideos = detail.relatedVideos.withoutBlockedAuthors(blockedAuthors),
         onRelatedVideoClick = { onRelatedVideoClick(it.videoUrl) },
         mediaId = mediaId,
-        realtimeTranslationAvailable = realtimeTranslationAvailable,
         subtitleLang = subtitleLang,
         subtitleSwitching = subtitleSwitching,
         onSubtitleLangChange = onSubtitleLangChange,
         sourceReloadToken = sourceReloadToken,
-        onAsrDebug = onAsrDebug,
-        subtitleCues = subtitleCues,
-        subtitlesVisible = subtitlesVisible,
-        onToggleSubtitles = onToggleSubtitles,
-        onTranslateSubtitles = onTranslateSubtitles,
         modifier = modifier
     )
 }

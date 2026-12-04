@@ -1,8 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// sherpa-onnx 只在本地存在（maven/ 下的 aar 与模型都不入库）：缺它时退回占位实现，其它机器与 CI 仍能构建
-val sherpaAar = rootProject.file("maven/com/k2fsa/sherpa/sherpa-onnx/2.0.3/sherpa-onnx-2.0.3.aar")
-
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.ksp)
@@ -25,15 +22,6 @@ android {
 
     buildFeatures {
         buildConfig = true
-    }
-
-    sourceSets {
-        getByName("main") {
-            val implDir = if (sherpaAar.exists()) "src/sherpa/java" else "src/stub/java"
-            // java 与 kotlin 都要登记：KSP 只读 java 源集，Kotlin 编译只读 kotlin 源集
-            java.srcDir(implDir)
-            kotlin.srcDir(implDir)
-        }
     }
 }
 
@@ -67,11 +55,6 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(libs.androidx.work.runtime.ktx)
-
-    if (sherpaAar.exists()) implementation("com.k2fsa.sherpa:sherpa-onnx:2.0.3@aar")
-
-    // 字幕翻译走 ONNX Runtime（与 sherpa 内置的 ORT 同为 1.28.x）
-    implementation(libs.onnxruntime.android)
 
     testImplementation(libs.junit)
     // Android 的 org.json 在 JVM 单测中是空壳（调用即抛 "not mocked"），

@@ -90,9 +90,6 @@ internal fun BoxScope.PlayerControls(
     onAutoPlayNextChanged: (Boolean) -> Unit,
     isLoopPlayback: Boolean,
     onLoopPlaybackChanged: (Boolean) -> Unit,
-    realtimeTranslationAvailable: Boolean,
-    realtimeTranslation: Boolean,
-    onRealtimeTranslationChanged: (Boolean) -> Unit,
     subtitleLang: String,
     subtitleSwitching: Boolean,
     onSubtitleLangChange: (String) -> Unit,
@@ -142,12 +139,7 @@ internal fun BoxScope.PlayerControls(
     onSetAbEnd: () -> Unit = {},
     onClearAbLoop: () -> Unit = {},
     onStepFrame: (Boolean) -> Unit = {},
-    onCaptureFrame: (() -> Unit)? = null,
-    onAsrDebug: (() -> Unit)? = null,
-    hasSubtitles: Boolean = false,
-    subtitlesVisible: Boolean = false,
-    onToggleSubtitles: (() -> Unit)? = null,
-    onTranslateSubtitles: (() -> Unit)? = null
+    onCaptureFrame: (() -> Unit)? = null
 ) {
     Box(
         modifier = Modifier
@@ -584,29 +576,6 @@ internal fun BoxScope.PlayerControls(
                     }
                 }
 
-                if (realtimeTranslationAvailable) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.player_realtime_translation),
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        trailingIcon = {
-                            HanimeSwitch(
-                                checked = realtimeTranslation,
-                                onCheckedChange = { onRealtimeTranslationChanged(it) },
-                                modifier = Modifier.scale(0.78f)
-                            )
-                        },
-                        onClick = { onRealtimeTranslationChanged(!realtimeTranslation) },
-                        modifier = Modifier.height(40.dp)
-                    )
-                }
-
                 ResizeModeMenu(
                     resizeMode = resizeMode,
                     onSelect = {
@@ -645,66 +614,6 @@ internal fun BoxScope.PlayerControls(
                         onClick = {
                             onShowMoreMenuChange(false)
                             onCaptureFrame()
-                        },
-                        modifier = Modifier.height(40.dp)
-                    )
-                }
-
-                if (onToggleSubtitles != null && hasSubtitles) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(
-                                    if (subtitlesVisible) R.string.player_subtitles_hide
-                                    else R.string.player_subtitles_show
-                                ),
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        onClick = {
-                            onShowMoreMenuChange(false)
-                            onToggleSubtitles()
-                        },
-                        modifier = Modifier.height(40.dp)
-                    )
-                }
-
-                if (onTranslateSubtitles != null) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.player_subtitles_translate),
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        onClick = {
-                            onShowMoreMenuChange(false)
-                            onTranslateSubtitles()
-                        },
-                        modifier = Modifier.height(40.dp)
-                    )
-                }
-
-                if (onAsrDebug != null) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.player_asr_debug),
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        onClick = {
-                            onShowMoreMenuChange(false)
-                            onAsrDebug()
                         },
                         modifier = Modifier.height(40.dp)
                     )

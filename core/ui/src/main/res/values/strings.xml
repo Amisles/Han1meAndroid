@@ -676,18 +676,6 @@
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_dark">深色</string>
     <string name="settings_diagnostics">网络诊断</string>
-    <string name="settings_translation_model">实时翻译模型</string>
-<string name="settings_subtitle_model">字幕翻译模型</string>
-<string name="subtitle_model_desc">把识别出的日文台词译成中文，模型在设备本机运行，约 108 MB；下载后在播放器「更多」菜单里点「翻译本片字幕」即可。</string>
-    <string name="translation_model_desc">模型在设备本机运行，画面与声音不会上传；下载完成后可在播放器的「更多」菜单里开启实时翻译。</string>
-    <string name="translation_model_not_downloaded">未下载</string>
-    <string name="translation_model_unpublished">模型尚未发布</string>
-    <string name="translation_model_downloading">下载中…</string>
-    <string name="translation_model_downloading_percent">下载中 %1$d%%</string>
-    <string name="translation_model_ready">已下载</string>
-    <string name="translation_model_failed">下载失败，请重试</string>
-    <string name="translation_model_download">下载</string>
-    <string name="translation_model_cancel_download">取消下载</string>
     <string name="cloudflare_verify_title">完成人机验证</string>
     <string name="cloudflare_verify_loading">正在加载验证页…</string>
     <string name="cloudflare_verify_hint">请在下方页面完成验证。通过后会自动保存，之后的请求即可正常访问。</string>
@@ -955,7 +943,6 @@
     <string name="player_sleep_remaining">%1$d 秒后暂停</string>
     <string name="player_sleep_paused">定时结束，已暂停</string>
     <string name="player_sleep_finished">已播完当前集，定时暂停</string>
-    <string name="player_realtime_translation">实时翻译</string>
   <string name="player_subtitle">字幕</string>
   <string name="player_subtitle_simplified">简体字幕</string>
   <string name="player_subtitle_traditional">繁体字幕</string>
@@ -973,20 +960,6 @@
     <string name="player_capture_frame">截取当前画面</string>
     <string name="player_capture_saved">已保存到相册</string>
     <string name="player_capture_failed">截取失败，请重试</string>
-
-    <string name="player_asr_debug">听译测试（导出 WAV）</string>
-    <string name="asr_debug_started">听译测试已开始，完成后见日志</string>
-    <string name="asr_debug_done">听译完成：%1$d 段，WAV 在 Download/Hanime/asr</string>
-    <string name="asr_debug_failed">听译失败，原因见日志</string>
-    <string name="asr_debug_missing_model">听译模型缺失，请按日志提示放置模型</string>
-
-    <string name="player_subtitles_show">显示字幕</string>
-    <string name="player_subtitles_hide">隐藏字幕</string>
-    <string name="player_subtitles_translate">翻译本片字幕</string>
-    <string name="subtitle_translate_started">开始听译整片，跑完会自动显示字幕</string>
-    <string name="subtitle_translate_done">字幕已生成：%1$d 句</string>
-    <string name="subtitle_translate_failed">听译失败，原因见日志</string>
-    <string name="subtitle_translate_missing_model">听译或翻译模型缺失，请按日志提示放置</string>
 
     <string name="player_resize_mode">画面比例</string>
     <string name="player_resize_fit">适应</string>
