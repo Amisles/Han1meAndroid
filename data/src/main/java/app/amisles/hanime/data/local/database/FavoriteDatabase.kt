@@ -202,5 +202,13 @@ abstract class FavoriteDatabase : RoomDatabase() {
                 )
             }
         }
+
+        // 撤销字幕听译后版本从 11 回退：装过那版构建的设备库已是 11，
+        // 不补这条降级路径会在启动时抛 "A migration from 11 to 10 was required but not found"
+        val MIGRATION_11_10 = object : Migration(11, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS subtitle_cues")
+            }
+        }
     }
 }
