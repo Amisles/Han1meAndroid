@@ -1,6 +1,5 @@
 package app.amisles.hanime.data.asr
 
-import android.util.Log
 import java.io.Closeable
 import java.io.File
 import org.json.JSONObject
@@ -11,7 +10,10 @@ import org.tensorflow.lite.Interpreter
  *
  * 图里自带 1D 卷积前端，输入是原始波形而不是声学特征：调用方只需保证 16 kHz 单声道，
  * 不必实现 fbank。窗口固定 256000 采样，长度不足补零，真实音频两侧各留 0.5 秒静音，
- * 与导出时的约定一致；掩码按卷积栈的真实帧数给出，否则补零区会被当成语音解码出幻觉。
+ * 与导出时的约定一致；四个掩码按卷积栈的真实帧数给出，否则补零区会被当成语音解码出幻觉。
+ *
+ * 所有张量尺寸都从模型本身读：掩码长度按 [ZipformerFrames.maskLength] 向上取整，
+ * 用 799 / 2 这类整数除法会得到 399，模型会直接拒绝推理。
  */
 internal class ZipformerCtcRecognizer(
     modelFile: File,
@@ -22,70 +24,69 @@ internal class ZipformerCtcRecognizer(
 
     private val pieces: Array<String?> = loadPieces(vocabFile)
 
-    private val waveform = Array(1) { FloatArray(WINDOW_SAMPLES) }
-    private val mask799 = Array(1) { FloatArray(FRAMES) }
-    private val mask400 = Array(1) { FloatArray(FRAMES / 2) }
-    private val mask200 = Array(1) { FloatArray(FRAMES / 4) }
-    private val mask100 = Array(1) { FloatArray(FRAMES / 8) }
-    private val logits = Array(1) { Array(FRAMES) { FloatArray(VOCAB_SIZE) } }
-
+    private val windowSamples: Int
+    private val waveform: Array<FloatArray>
     private val waveformIndex: Int
     private val maskIndexes: IntArray
+    private val masks: Array<Array<FloatArray>>
+    private val logits: Array<Array<FloatArray>>
+    private val outputFrames: Int
+    private val vocabSize: Int
 
     init {
-        val slots = HashMap<Int, Int>()
-        for (index in 0 until interpreter.inputTensorCount) {
+        val rank2 = (0 until interpreter.inputTensorCount).mapNotNull { index ->
             val shape = interpreter.getInputTensor(index).shape()
-            if (shape.size == 2) slots[shape[1]] = index
-        }
-        waveformIndex = requireNotNull(slots[WINDOW_SAMPLES]) { "模型缺少波形输入" }
-        maskIndexes = intArrayOf(
-            requireNotNull(slots[FRAMES]) { "模型缺少 799 帧掩码输入" },
-            requireNotNull(slots[FRAMES / 2]) { "模型缺少 400 帧掩码输入" },
-            requireNotNull(slots[FRAMES / 4]) { "模型缺少 200 帧掩码输入" },
-            requireNotNull(slots[FRAMES / 8]) { "模型缺少 100 帧掩码输入" }
-        )
+            if (shape.size == 2 && shape[1] > 0) shape[1] to index else null
+        }.sortedByDescending { it.first }
+        require(rank2.size >= MASK_COUNT + 1) { "模型输入不匹配：需要 1 个波形 + " + MASK_COUNT + " 个掩码" }
+
+        waveformIndex = rank2.first().second
+        windowSamples = rank2.first().first
+        waveform = Array(1) { FloatArray(windowSamples) }
+
+        val maskSpecs = rank2.drop(1).take(MASK_COUNT)
+        maskIndexes = IntArray(MASK_COUNT) { maskSpecs[it].second }
+        masks = Array(MASK_COUNT) { mask -> Array(1) { FloatArray(maskSpecs[mask].first) } }
+
+        val outputShape = interpreter.getOutputTensor(0).shape()
+        outputFrames = if (outputShape.size >= 2) outputShape[1] else DEFAULT_FRAMES
+        vocabSize = if (outputShape.size >= 3) outputShape[2] else DEFAULT_VOCAB
+        logits = Array(1) { Array(outputFrames) { FloatArray(vocabSize) } }
     }
 
     /**
-     * @param samples 16 kHz 单声道，最多 [MAX_AUDIO_SAMPLES] 个采样；更长的部分会被截断。
+     * @param samples 16 kHz 单声道，最多「窗口 - 两侧静音」个采样；更长会被截断。
      */
     fun recognize(samples: FloatArray): List<RecognizedToken> {
-        val length = minOf(samples.size, MAX_AUDIO_SAMPLES)
+        val capacity = windowSamples - 2 * LEAD_SAMPLES
+        val length = minOf(samples.size, capacity)
         val buffer = waveform[0]
         buffer.fill(0f)
         samples.copyInto(buffer, LEAD_SAMPLES, 0, length)
-        val realSamples = length + 2 * LEAD_SAMPLES
-        val validFrames = minOf(validFrames(realSamples), FRAMES)
+        val validFrames = minOf(
+            ZipformerFrames.validFrames(length + 2 * LEAD_SAMPLES),
+            outputFrames
+        )
         fillMasks(validFrames)
 
         val inputs = arrayOfNulls<Any>(interpreter.inputTensorCount)
         inputs[waveformIndex] = waveform
-        inputs[maskIndexes[0]] = mask799
-        inputs[maskIndexes[1]] = mask400
-        inputs[maskIndexes[2]] = mask200
-        inputs[maskIndexes[3]] = mask100
+        for (mask in 0 until MASK_COUNT) inputs[maskIndexes[mask]] = masks[mask]
         interpreter.runForMultipleInputsOutputs(inputs, mapOf(0 to logits))
 
         return decode(validFrames)
     }
 
     private fun fillMasks(validFrames: Int) {
-        val full = mask799[0]
-        for (frame in 0 until FRAMES) full[frame] = if (frame < validFrames) 0f else MASK_PAD
-        subSample(full, mask400[0], 2)
-        subSample(full, mask200[0], 4)
-        subSample(full, mask100[0], 8)
-    }
-
-    private fun subSample(source: FloatArray, target: FloatArray, step: Int) {
-        for (index in target.indices) target[index] = source[index * step]
-    }
-
-    private fun validFrames(samples: Int): Int {
-        var length = samples
-        for (stack in CONV_STACKS) length = (length - stack[0]) / stack[1] + 1
-        return length
+        val full = masks[0][0]
+        for (frame in full.indices) full[frame] = if (frame < validFrames) 0f else MASK_PAD
+        for (mask in 1 until MASK_COUNT) {
+            val target = masks[mask][0]
+            val step = ZipformerFrames.maskStep(full.size, target.size)
+            for (index in target.indices) {
+                target[index] = full[(index * step).coerceAtMost(full.size - 1)]
+            }
+        }
     }
 
     private fun decode(validFrames: Int): List<RecognizedToken> {
@@ -95,7 +96,7 @@ internal class ZipformerCtcRecognizer(
             val row = logits[0][frame]
             var best = 0
             var bestScore = row[0]
-            for (index in 1 until VOCAB_SIZE) {
+            for (index in 1 until vocabSize) {
                 if (row[index] > bestScore) {
                     bestScore = row[index]
                     best = index
@@ -104,7 +105,11 @@ internal class ZipformerCtcRecognizer(
             if (best != previous && best != BLANK_ID) {
                 val startMs = frame * FRAME_MS - LEAD_MS
                 if (startMs >= 0) {
-                    tokens += RecognizedToken(pieces.getOrNull(best).orEmpty(), startMs, startMs + FRAME_MS)
+                    tokens += RecognizedToken(
+                        pieces.getOrNull(best).orEmpty(),
+                        startMs,
+                        startMs + FRAME_MS
+                    )
                 }
             }
             previous = best
@@ -128,28 +133,19 @@ internal class ZipformerCtcRecognizer(
     }
 
     private companion object {
-        const val TAG = "ZipformerAsr"
+        const val MASK_COUNT = 4
 
-        const val SAMPLE_RATE = 16_000
-        const val WINDOW_SAMPLES = 256_000
+        /** 导出约定：真实音频两侧各补 0.5 秒静音。 */
         const val LEAD_SAMPLES = 8_000
-        const val MAX_AUDIO_SAMPLES = WINDOW_SAMPLES - 2 * LEAD_SAMPLES
-        const val FRAMES = 799
-        const val VOCAB_SIZE = 3004
-        const val BLANK_ID = 0
-        const val FRAME_MS = 20L
+        const val SAMPLE_RATE = 16_000
         const val LEAD_MS = LEAD_SAMPLES * 1000L / SAMPLE_RATE
+
+        const val FRAME_MS = 20L
+        const val BLANK_ID = 0
         const val MASK_PAD = -1000f
         const val THREADS = 4
 
-        val CONV_STACKS = arrayOf(
-            intArrayOf(10, 5),
-            intArrayOf(3, 2),
-            intArrayOf(3, 2),
-            intArrayOf(3, 2),
-            intArrayOf(3, 2),
-            intArrayOf(2, 2),
-            intArrayOf(2, 2)
-        )
+        const val DEFAULT_FRAMES = 799
+        const val DEFAULT_VOCAB = 3004
     }
 }
