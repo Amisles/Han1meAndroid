@@ -7,6 +7,11 @@ import android.media.MediaFormat
 import java.io.File
 import java.nio.ByteOrder
 
+/** 音轨处理失败的原因，上层据此区分「没有音轨」与「解不出来」。 */
+internal class AudioFailure(val reason: Reason, message: String = reason.name) : Exception(message) {
+    enum class Reason { NO_AUDIO, DECODE_FAILED }
+}
+
 /**
  * 从本地视频里解出音轨，按 16 kHz 单声道分块回调。
  *
@@ -22,11 +27,12 @@ internal class AudioTrackExtractor {
             val trackIndex = (0 until extractor.trackCount).firstOrNull { index ->
                 extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)
                     ?.startsWith("audio/") == true
-            } ?: error("这段视频没有音轨")
+            } ?: throw AudioFailure(AudioFailure.Reason.NO_AUDIO)
 
             extractor.selectTrack(trackIndex)
             val inputFormat = extractor.getTrackFormat(trackIndex)
-            val mime = inputFormat.getString(MediaFormat.KEY_MIME) ?: error("音轨缺少 MIME")
+            val mime = inputFormat.getString(MediaFormat.KEY_MIME)
+                ?: throw AudioFailure(AudioFailure.Reason.DECODE_FAILED, "音轨缺少 MIME")
             val codec = MediaCodec.createDecoderByType(mime)
             codec.configure(inputFormat, null, null, 0)
             codec.start()
@@ -44,7 +50,9 @@ internal class AudioTrackExtractor {
 
             try {
                 while (!outputDone) {
-                    if (System.currentTimeMillis() > deadline) error("音轨解码超时")
+                    if (System.currentTimeMillis() > deadline) {
+                        throw AudioFailure(AudioFailure.Reason.DECODE_FAILED, "音轨解码超时")
+                    }
 
                     if (!inputDone) {
                         val inIndex = codec.dequeueInputBuffer(TIMEOUT_US)
@@ -90,7 +98,9 @@ internal class AudioTrackExtractor {
                 runCatching { codec.stop() }
                 runCatching { codec.release() }
             }
-            check(producedSamples > 0L) { "没有解出音频采样" }
+            if (producedSamples <= 0L) {
+                throw AudioFailure(AudioFailure.Reason.DECODE_FAILED, "没有解出音频采样")
+            }
             return producedSamples * 1000L / SAMPLE_RATE
         } finally {
             runCatching { extractor.release() }

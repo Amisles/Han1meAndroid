@@ -2,7 +2,9 @@ package app.amisles.hanime.data.translation
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
+import android.util.Log
 import app.amisles.hanime.core.common.util.AppLogger
+import app.amisles.hanime.data.BuildConfig
 import app.amisles.hanime.data.asr.CueSegmenter
 import app.amisles.hanime.data.asr.CueText
 import app.amisles.hanime.data.asr.ZipformerCtcRecognizer
@@ -107,6 +109,7 @@ internal class VideoTranslationManager @Inject constructor(
                         outputPath = output.absolutePath
                     )
                 }
+                trace("开始识别：" + source.name + "，时长 " + durationMs + "ms")
                 val cues = recognize(source, asrPack, durationMs) { fraction ->
                     update(videoId) {
                         it.copy(
@@ -117,6 +120,7 @@ internal class VideoTranslationManager @Inject constructor(
                     }
                 }
                 if (cues.isEmpty()) throw PipelineFailure(TranslationError.NO_SPEECH)
+                trace("识别完成：" + cues.size + " 句，时长 " + durationMs + "ms")
 
                 update(videoId) {
                     it.copy(stage = TranslationStage.TRANSLATING, progress = STAGE_RECOGNIZE)
@@ -130,10 +134,12 @@ internal class VideoTranslationManager @Inject constructor(
                     }
                 }
                 if (translated.isEmpty()) throw PipelineFailure(TranslationError.NO_SPEECH)
+                trace("翻译完成：" + translated.size + " 句，首句=" + translated.first().text)
 
                 update(videoId) {
                     it.copy(stage = TranslationStage.BURNING, progress = STAGE_TRANSLATE)
                 }
+                trace("开始烧录：" + output.name)
                 SubtitleBurner().burn(source, output, translated) { fraction ->
                     update(videoId) {
                         it.copy(
@@ -152,24 +158,33 @@ internal class VideoTranslationManager @Inject constructor(
                         error = null
                     )
                 }
+                trace("烧录完成：" + output.absolutePath)
                 AppLogger.i(TAG, "翻译完成：" + videoId + " → " + output.absolutePath)
             }
         } catch (e: CancellationException) {
             update(videoId) { it.copy(status = TranslationStatus.CANCELLED) }
             throw e
         } catch (e: PipelineFailure) {
-            AppLogger.w(TAG, "翻译失败：" + videoId + " " + e.error)
+            logFailure(videoId, "流程中止", e)
             update(videoId) { it.copy(status = TranslationStatus.FAILED, error = e.error) }
+        } catch (e: AudioFailure) {
+            val error = if (e.reason == AudioFailure.Reason.NO_AUDIO) {
+                TranslationError.NO_AUDIO
+            } else {
+                TranslationError.FAILED
+            }
+            logFailure(videoId, "音轨处理失败", e)
+            update(videoId) { it.copy(status = TranslationStatus.FAILED, error = error) }
         } catch (e: BurnFailure) {
             val error = when (e.reason) {
                 BurnFailure.Reason.NO_AUDIO -> TranslationError.NO_AUDIO
                 BurnFailure.Reason.UNSUPPORTED_VIDEO -> TranslationError.UNSUPPORTED_VIDEO
                 BurnFailure.Reason.ENCODE_FAILED -> TranslationError.FAILED
             }
-            AppLogger.w(TAG, "烧录失败：" + videoId + " " + e.message)
+            logFailure(videoId, "烧录失败", e)
             update(videoId) { it.copy(status = TranslationStatus.FAILED, error = error) }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "翻译异常：" + videoId + " " + (e.message ?: e.javaClass.simpleName))
+            logFailure(videoId, "翻译异常", e)
             update(videoId) { it.copy(status = TranslationStatus.FAILED, error = TranslationError.FAILED) }
         } finally {
             translator.release()
@@ -295,6 +310,17 @@ internal class VideoTranslationManager @Inject constructor(
     private fun update(videoId: String, transform: (VideoTranslationJob) -> VideoTranslationJob) {
         val current = _jobs.value[videoId] ?: return
         _jobs.value = _jobs.value + (videoId to transform(current))
+    }
+
+    /** 阶段轨迹只进 logcat：真机排查时才能回答「卡在哪一步」。 */
+    private fun trace(message: String) {
+        if (BuildConfig.DEBUG) Log.i(TAG, message)
+    }
+
+    /** 失败详情既进应用日志也进 logcat：真机上排查只能靠后者。 */
+    private fun logFailure(videoId: String, message: String, error: Throwable) {
+        AppLogger.w(TAG, message + "：" + videoId + " " + (error.message ?: error.javaClass.simpleName))
+        if (BuildConfig.DEBUG) Log.w(TAG, message + " " + videoId, error)
     }
 
     private class PipelineFailure(val error: TranslationError) : Exception(error.name)

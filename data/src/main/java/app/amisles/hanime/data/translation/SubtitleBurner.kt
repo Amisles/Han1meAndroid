@@ -16,6 +16,8 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import android.util.Log
+import app.amisles.hanime.data.BuildConfig
 import app.amisles.hanime.data.asr.CueText
 import java.io.File
 import java.nio.ByteBuffer
@@ -88,6 +90,11 @@ internal class SubtitleBurner {
 
             val mime = videoFormat.getString(MediaFormat.KEY_MIME)
                 ?: throw BurnFailure(BurnFailure.Reason.UNSUPPORTED_VIDEO)
+            trace(
+                "视频 " + width + "x" + height + " @" + frameRate + "fps " + mime +
+                    " 旋转=" + rotation + " 码率=" + bitRate + " 时长=" + durationUs / 1000 + "ms" +
+                    " 字幕 " + cues.size + " 句"
+            )
             decoder = MediaCodec.createDecoderByType(mime)
             decoder.configure(videoFormat, null, null, 0)
             decoder.start()
@@ -162,6 +169,9 @@ internal class SubtitleBurner {
         var videoTrack = -1
         var frameCount = 0L
         var cueIndex = 0
+        var skippedImages = 0
+        var lastPtsUs = 0L
+        var encoderEosQueued = false
         var overlay: Overlay? = null
         val scratch = ByteArray(width * 4)
 
@@ -205,6 +215,28 @@ internal class SubtitleBurner {
             }
         }
 
+        // 解码器的 EOS 常常是零长度缓冲（没有图像），此时必须单独给编码器下发结束标记，
+        // 否则编码器永远等不到 EOS，收尾只能靠超时判失败
+        fun signalEncoderEos() {
+            var attempt = 0
+            while (!encoderEosQueued) {
+                drainEncoder(false)
+                val index = encoder.dequeueInputBuffer(TIMEOUT_US)
+                if (index >= 0) {
+                    encoder.queueInputBuffer(
+                        index,
+                        0,
+                        0,
+                        lastPtsUs,
+                        MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                    )
+                    encoderEosQueued = true
+                    return
+                }
+                if (++attempt > MAX_INPUT_RETRY) throw BurnFailure(BurnFailure.Reason.ENCODE_FAILED)
+            }
+        }
+
         fun queueFrame(image: Image, ptsUs: Long, endOfStream: Boolean) {
             var inputIndex = encoder.dequeueInputBuffer(TIMEOUT_US)
             var guard = 0
@@ -223,6 +255,8 @@ internal class SubtitleBurner {
                 ptsUs,
                 if (endOfStream) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0
             )
+            lastPtsUs = ptsUs
+            if (endOfStream) encoderEosQueued = true
         }
 
         while (!encoderDone && !decoderDone) {
@@ -247,7 +281,10 @@ internal class SubtitleBurner {
                 if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) continue
                 if (outIndex < 0) continue
                 val endOfStream = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                val image = decoder.getOutputImage(outIndex)
+                val image = runCatching { decoder.getOutputImage(outIndex) }.getOrNull()
+                if (image == null && skippedImages++ == 0) {
+                    trace("解码输出不是 YUV Image（colorFormat=" + colorFormatOf(decoder.outputFormat) + "），该帧被跳过")
+                }
                 if (image != null) {
                     if (image.width != width || image.height != height) {
                         decoder.releaseOutputBuffer(outIndex, false)
@@ -266,6 +303,9 @@ internal class SubtitleBurner {
                 }
                 decoder.releaseOutputBuffer(outIndex, false)
                 if (endOfStream) {
+                    // 一帧都没取到说明解码器不给我们 CPU 可读的 YUV，重编码无从谈起
+                    if (frameCount == 0L) throw BurnFailure(BurnFailure.Reason.UNSUPPORTED_VIDEO)
+                    if (!encoderEosQueued) signalEncoderEos()
                     decoderDone = true
                     break
                 }
@@ -275,6 +315,7 @@ internal class SubtitleBurner {
         }
         drainEncoder(true)
         if (muxerStarted) muxer.stop()
+        trace("烧录完成：共 " + frameCount + " 帧，跳过 " + skippedImages + " 帧")
     }
 
     private fun copyAudio(
@@ -389,6 +430,17 @@ internal class SubtitleBurner {
     private fun mix(background: Int, foreground: Int, alpha: Int): Int =
         (background * (255 - alpha) + foreground * alpha) / 255
 
+    private fun colorFormatOf(format: MediaFormat): Int =
+        if (format.containsKey(MediaFormat.KEY_COLOR_FORMAT)) {
+            format.getInteger(MediaFormat.KEY_COLOR_FORMAT)
+        } else {
+            -1
+        }
+
+    private fun trace(message: String) {
+        if (BuildConfig.DEBUG) Log.i(TAG, message)
+    }
+
     private fun buildOverlay(text: String, width: Int, height: Int): Overlay {
         val textSize = (height / 26f).coerceIn(16f, 44f)
         val paint = TextPaint().apply {
@@ -439,6 +491,7 @@ internal class SubtitleBurner {
     )
 
     private companion object {
+        const val TAG = "Burn"
         const val ENCODER_MIME = "video/avc"
         const val TIMEOUT_US = 10_000L
         const val MAX_INPUT_RETRY = 50
