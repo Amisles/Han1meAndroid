@@ -204,6 +204,8 @@ internal class SubtitleBurner {
         }
 
         fun drainEncoder(waitForEos: Boolean) {
+            // 已经收到 EOS 就不能再排空：编码器此时没有任何输出，等下去只会空转到超时
+            if (encoderDone) return
             val active = encoder ?: return
             var idle = 0
             while (true) {
@@ -343,7 +345,11 @@ internal class SubtitleBurner {
 
             drainEncoder(false)
         }
-        drainEncoder(true)
+        // 收尾只等一个结束标记：等不到也算成功——已写入的帧是完整的，宁可少最后几帧也不要整片白跑
+        runCatching { drainEncoder(true) }.onFailure { error ->
+            if (!muxerStarted) throw error
+            trace("收尾未等到结束标记：" + error.message + "，按截断处理")
+        }
         if (muxerStarted) muxer.stop()
         trace("烧录完成：共 " + frameCount + " 帧，跳过 " + skippedFrames + " 帧")
     }
