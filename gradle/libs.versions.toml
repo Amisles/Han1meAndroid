@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.2"
+agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.14"
 coreKtx = "1.19.1"
@@ -17,7 +17,7 @@ okhttp = "5.5.1"
 coil = "3.6.3"
 jsoup = "1.24.1"
 room = "2.8.5"
-hilt = "2.60.1"
+hilt = "2.61"
 hiltNavigationCompose = "1.4.0"
 securityCrypto = "1.1.0"
 profileinstaller = "1.4.1"
@@ -28,7 +28,7 @@ uiautomator = "2.4.1"
 metrics-performance = "1.0.0"
 konsist = "0.18.1"
 litert = "2.4.1"
-onnxruntime = "1.28.0"
+onnxruntime = "1.32.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
