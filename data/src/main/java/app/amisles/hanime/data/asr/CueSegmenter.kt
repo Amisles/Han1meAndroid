@@ -16,7 +16,8 @@ internal data class CueText(val startMs: Long, val endMs: Long, val text: String
  * 没有独立的 VAD 模型：句末标点和词间空白就是句子边界。停顿阈值定得太小会把一句话切成
  * 三五字的碎片，碎片再被最短长度丢掉——看起来就是「好几句话没识别出来」。
  *
- * 长度与时长上限只在词首生效：从句中切开会把一个词劈成两行，翻译模型拿到半边词只能乱译。
+ * 长度与时长上限先在词首找机会断开：从句中切开会把一个词劈成两行，翻译模型拿到半边词只能
+ * 乱译；实在等不到词首就按硬上限切，否则一句独白会顶满整块字幕带而被截断。
  */
 internal object CueSegmenter {
 
@@ -49,9 +50,11 @@ internal object CueSegmenter {
             if (piece.isEmpty()) continue
             if (cueStart >= 0L) {
                 val gap = token.startMs - cueEnd
+                val span = token.endMs - cueStart
                 val wordStart = piece.startsWith(SPACE_PIECE)
-                val tooLong = token.endMs - cueStart > MAX_CUE_MS || builder.length >= MAX_TEXT_LENGTH
-                if (gap > MAX_GAP_MS || (wordStart && (tooLong || closed))) flush()
+                val tooLong = span > MAX_CUE_MS || builder.length >= MAX_TEXT_LENGTH
+                val tooLongHard = span > MAX_CUE_MS * 2 || builder.length >= MAX_TEXT_LENGTH * 2
+                if (gap > MAX_GAP_MS || closed || tooLongHard || (wordStart && tooLong)) flush()
             }
             if (cueStart < 0L) cueStart = token.startMs
             builder.append(piece)

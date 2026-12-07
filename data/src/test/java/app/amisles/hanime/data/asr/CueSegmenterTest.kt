@@ -66,11 +66,20 @@ class CueSegmenterTest {
     }
 
     @Test
-    fun `does not cut a word in half for the length limit`() {
-        val tokens = ArrayList((0 until 40).map { index -> token("あ", index * 300L) })
-        tokens[0] = token("\u2581あ", 0)
+    fun `prefers a word boundary over cutting inside a word`() {
+        val tokens = (0 until 22).map { index -> token("あ", index * 300L) } +
+            (22 until 40).map { index -> token("\u2581あ", index * 300L) }
         val cues = CueSegmenter.cues(tokens, 0L)
-        assertEquals(1, cues.size)
+        assertEquals("あ".repeat(22), cues[0].text)
+        assertEquals("あ".repeat(40), cues.joinToString("") { it.text }.replace(" ", ""))
+    }
+
+    @Test
+    fun `cuts at the hard cap even without a word boundary`() {
+        val tokens = (0 until 60).map { index -> token("あ", index * 100L) }
+        val cues = CueSegmenter.cues(tokens, 0L)
+        assertTrue(cues.size > 1)
+        assertTrue(cues.all { it.endMs - it.startMs <= 13_000L + 100L })
     }
 
     @Test
