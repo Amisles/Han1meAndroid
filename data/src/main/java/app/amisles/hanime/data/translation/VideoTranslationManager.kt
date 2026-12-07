@@ -7,6 +7,7 @@ import app.amisles.hanime.core.common.util.AppLogger
 import app.amisles.hanime.data.BuildConfig
 import app.amisles.hanime.data.asr.CueSegmenter
 import app.amisles.hanime.data.asr.CueText
+import app.amisles.hanime.data.asr.SlidingWindow
 import app.amisles.hanime.data.asr.ZipformerCtcRecognizer
 import app.amisles.hanime.data.modelpack.ModelCatalog
 import app.amisles.hanime.data.modelpack.ModelFileRole
@@ -215,17 +216,33 @@ internal class VideoTranslationManager @Inject constructor(
             vocabFile = store.file(modelId, pack.file(ModelFileRole.VOCAB))
         )
         val cues = ArrayList<CueText>()
-        val window = FloatArray(WINDOW_SAMPLES)
+        val window = FloatArray(SlidingWindow.WINDOW_SAMPLES)
         var fill = 0
         var windowStartMs = 0L
+        var first = true
         try {
-            fun drain() {
-                val tokens = recognizer.recognize(window)
-                cues += CueSegmenter.cues(tokens, windowStartMs)
-                windowStartMs += WINDOW_MS
-                fill = 0
+            var windowIndex = 0
+            fun drain(last: Boolean) {
+                val audio = if (fill == window.size) window else window.copyOf(fill)
+                val tokens = recognizer.recognize(audio)
+                val core = SlidingWindow.core(first, last)
+                val kept = CueSegmenter.cues(tokens, windowStartMs, core)
+                CueSegmenter.append(cues, kept)
+                trace(
+                    "第 " + (++windowIndex) + " 窗 @" + windowStartMs + "ms：" + tokens.size + " token，" +
+                        "采用 " + kept.size + " 句，累计 " + cues.size + " 句"
+                )
+                if (!last) {
+                    window.copyInto(window, 0, SlidingWindow.HOP_SAMPLES)
+                    fill = SlidingWindow.RETAINED_SAMPLES
+                    windowStartMs += SlidingWindow.HOP_MS
+                    first = false
+                } else {
+                    fill = 0
+                }
                 if (durationMs > 0L) {
-                    onProgress((windowStartMs.toFloat() / durationMs).coerceIn(0f, 1f))
+                    val covered = if (last) durationMs else windowStartMs
+                    onProgress((covered.toFloat() / durationMs).coerceIn(0f, 1f))
                 }
             }
             AudioTrackExtractor().extract(source) { chunk ->
@@ -235,13 +252,10 @@ internal class VideoTranslationManager @Inject constructor(
                     chunk.copyInto(window, fill, offset, offset + take)
                     fill += take
                     offset += take
-                    if (fill == window.size) drain()
+                    if (fill == window.size) drain(false)
                 }
             }
-            if (fill > 0) {
-                val tail = window.copyOf(fill)
-                cues += CueSegmenter.cues(recognizer.recognize(tail), windowStartMs)
-            }
+            if (fill > 0) drain(true)
         } finally {
             recognizer.close()
         }
@@ -263,17 +277,23 @@ internal class VideoTranslationManager @Inject constructor(
         onProgress: (Float) -> Unit
     ): List<CueText> {
         val result = ArrayList<CueText>(cues.size)
+        var failed = 0
         cues.forEachIndexed { index, cue ->
             val translated = runCatching { translator.translate(pack, cue.text) }
                 .getOrElse { error ->
                     AppLogger.w(TAG, "第 " + (index + 1) + " 句翻译失败：" + (error.message ?: "?"))
                     null
                 }
-            if (!translated.isNullOrBlank()) {
+            // 单句翻译失败时留原文而不是留白：观众更可能看懂一句日语，而不是凭空少一行
+            if (translated.isNullOrBlank()) {
+                failed++
+                result += cue
+            } else {
                 result += CueText(cue.startMs, cue.endMs, translated)
             }
             onProgress((index + 1).toFloat() / cues.size.coerceAtLeast(1))
         }
+        if (failed > 0) AppLogger.w(TAG, "有 " + failed + " 句未译出，已保留原文")
         return result
     }
 
@@ -328,8 +348,6 @@ internal class VideoTranslationManager @Inject constructor(
     private companion object {
         const val TAG = "Translate"
 
-        const val WINDOW_SAMPLES = 15 * 16_000
-        const val WINDOW_MS = 15_000L
         const val OUTPUT_SUFFIX = "_zh"
         const val OUTPUT_EXTENSION = ".mp4"
 

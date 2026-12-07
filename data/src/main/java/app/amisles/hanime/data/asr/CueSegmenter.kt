@@ -13,25 +13,35 @@ internal data class CueText(val startMs: Long, val endMs: Long, val text: String
 /**
  * 把逐 token 的识别结果合成整句。
  *
- * 没有独立的 VAD 模型：词间空白本身就是句子边界，停顿超过 [MAX_GAP_MS] 或单句超过
- * 长度 / 时长上限就断开——多出来的规则是为了让一句中文不会在屏幕上停留过久。
+ * 没有独立的 VAD 模型：句末标点和词间空白就是句子边界。停顿阈值定得太小会把一句话切成
+ * 三五字的碎片，碎片再被最短长度丢掉——看起来就是「好几句话没识别出来」。
+ *
+ * 长度与时长上限只在词首生效：从句中切开会把一个词劈成两行，翻译模型拿到半边词只能乱译。
  */
 internal object CueSegmenter {
 
-    fun cues(tokens: List<RecognizedToken>, offsetMs: Long): List<CueText> {
+    /**
+     * @param core 只保留中点落在该区间的句子，区间与 [offsetMs] 同坐标系（相对窗口起点）；
+     *   缺省保留全部。
+     */
+    fun cues(tokens: List<RecognizedToken>, offsetMs: Long, core: LongRange? = null): List<CueText> {
         val result = ArrayList<CueText>()
         val builder = StringBuilder()
         var cueStart = -1L
         var cueEnd = -1L
+        var closed = false
 
         fun flush() {
             val text = detokenize(builder.toString())
             if (text.length >= MIN_TEXT_LENGTH && cueEnd > cueStart) {
-                result += CueText(cueStart + offsetMs, cueEnd + offsetMs, text)
+                if (core == null || (cueStart + cueEnd) / 2 in core) {
+                    result += CueText(cueStart + offsetMs, cueEnd + offsetMs, text)
+                }
             }
             builder.setLength(0)
             cueStart = -1L
             cueEnd = -1L
+            closed = false
         }
 
         for (token in tokens) {
@@ -39,22 +49,56 @@ internal object CueSegmenter {
             if (piece.isEmpty()) continue
             if (cueStart >= 0L) {
                 val gap = token.startMs - cueEnd
-                val span = token.endMs - cueStart
-                if (gap > MAX_GAP_MS || span > MAX_CUE_MS || builder.length >= MAX_TEXT_LENGTH) flush()
+                val wordStart = piece.startsWith(SPACE_PIECE)
+                val tooLong = token.endMs - cueStart > MAX_CUE_MS || builder.length >= MAX_TEXT_LENGTH
+                if (gap > MAX_GAP_MS || (wordStart && (tooLong || closed))) flush()
             }
             if (cueStart < 0L) cueStart = token.startMs
             builder.append(piece)
             cueEnd = token.endMs
+            if (piece in SENTENCE_END) closed = true
         }
         flush()
         return result
+    }
+
+    /**
+     * 接续追加，把与上一句时间上大面积重叠的两份识别结果合成一句。
+     *
+     * 相邻窗口对同一段语音的分句边界未必一致，同一句话会各出一份，其中一份常是被窗口边缘
+     * 截断的半句：留字数多的那份，否则字幕会缺半句。
+     */
+    fun append(target: MutableList<CueText>, incoming: List<CueText>) {
+        for (cue in incoming) {
+            val previous = target.lastOrNull()
+            if (previous == null || !overlaps(previous, cue)) {
+                target += cue
+                continue
+            }
+            if (cue.text.length > previous.text.length) {
+                target[target.size - 1] = CueText(
+                    minOf(previous.startMs, cue.startMs),
+                    maxOf(previous.endMs, cue.endMs),
+                    cue.text
+                )
+            }
+        }
+    }
+
+    private fun overlaps(first: CueText, second: CueText): Boolean {
+        val shared = minOf(first.endMs, second.endMs) - maxOf(first.startMs, second.startMs)
+        val shorter = minOf(first.endMs - first.startMs, second.endMs - second.startMs)
+        return shared > 0L && shared * 2 > shorter
     }
 
     /** BPE 片段用 ▁ 表示词首空格，拼回整句后统一还原。 */
     fun detokenize(pieces: String): String = pieces.replace(SPACE_PIECE, ' ').trim()
 
     private const val SPACE_PIECE = '\u2581'
-    private const val MAX_GAP_MS = 400L
+
+    private val SENTENCE_END = setOf("。", "?", "!", "？", "！")
+
+    private const val MAX_GAP_MS = 500L
     private const val MAX_CUE_MS = 6_500L
     private const val MAX_TEXT_LENGTH = 28
     private const val MIN_TEXT_LENGTH = 2

@@ -86,6 +86,9 @@ internal class AudioTrackExtractor {
                         else -> if (outIndex >= 0) {
                             val buffer = codec.getOutputBuffer(outIndex)
                             if (buffer != null && info.size > 0) {
+                                val start = info.offset.coerceIn(0, buffer.capacity())
+                                buffer.position(start)
+                                buffer.limit(minOf(start + info.size, buffer.capacity()))
                                 resampler.feed(buffer, encoding, channels)
                                 producedSamples = resampler.producedSamples
                             }
@@ -120,6 +123,9 @@ internal class AudioTrackExtractor {
  *
  * 跨块沿用上一块最后一个样本做插值左端点、相位缺点累到下一块，避免每块都从零相位重新对齐
  * 而在段与段之间产生周期性的咔哒声。
+ *
+ * 降采样前先过一级低通：直接用线性插值抽取，8 kHz 以上的能量会折回到语音频段，齿音和
+ * 爆破音被混成噪声，识别端会把整个词吞掉。
  */
 private class StreamingResampler(private val sink: (FloatArray) -> Unit) {
 
@@ -130,6 +136,9 @@ private class StreamingResampler(private val sink: (FloatArray) -> Unit) {
     private var started = false
     private var mono = FloatArray(0)
     private var output = FloatArray(0)
+    private var pole = 0.0
+    private val states = DoubleArray(FILTER_POLES)
+    private var filtered = DoubleArray(0)
     var producedSamples: Long = 0L
         private set
 
@@ -139,11 +148,14 @@ private class StreamingResampler(private val sink: (FloatArray) -> Unit) {
         step = newRate.toDouble() / AudioTrackExtractor.SAMPLE_RATE
         phase = 0.0
         started = false
+        states.fill(0.0)
+        pole = 0.0
     }
 
     fun feed(buffer: java.nio.ByteBuffer, encoding: Int, channels: Int) {
         buffer.order(ByteOrder.nativeOrder())
-        val frames = buffer.remaining() / (if (encoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2) / channels
+        val bytesPerSample = if (encoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
+        val frames = buffer.remaining() / bytesPerSample / channels
         if (frames <= 0) return
         ensureMono(frames)
         if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
@@ -162,26 +174,48 @@ private class StreamingResampler(private val sink: (FloatArray) -> Unit) {
             }
         }
 
+        lowPass(frames)
+
         val capacity = (frames / step).toInt() + 2
         ensureOutput(capacity)
         var written = 0
         if (!started) {
-            carry = mono[0]
+            carry = filtered[0].toFloat()
             started = true
         }
         while (phase < frames) {
             val index = phase.toInt()
             val fraction = (phase - index).toFloat()
-            val left = if (index == 0) carry else mono[index - 1]
-            val right = mono[index]
+            val left = if (index == 0) carry else filtered[index - 1].toFloat()
+            val right = filtered[index].toFloat()
             output[written++] = left + (right - left) * fraction
             phase += step
         }
         phase -= frames
-        carry = mono[frames - 1]
+        carry = filtered[frames - 1].toFloat()
         if (written > 0) {
             producedSamples += written
             sink(if (written == output.size) output else output.copyOf(written))
+        }
+    }
+
+    private fun lowPass(frames: Int) {
+        if (filtered.size < frames) filtered = DoubleArray(frames)
+        if (step <= 1.0 || rate <= 0) {
+            for (index in 0 until frames) filtered[index] = mono[index].toDouble()
+            return
+        }
+        if (pole == 0.0) {
+            pole = Math.exp(-2.0 * Math.PI * CUTOFF_HZ / rate).coerceIn(0.0, 0.9999)
+        }
+        val gain = 1.0 - pole
+        for (index in 0 until frames) {
+            var value = mono[index].toDouble()
+            for (stage in states.indices) {
+                value = (value + pole * states[stage]) * gain
+                states[stage] = value
+            }
+            filtered[index] = value
         }
     }
 
@@ -191,5 +225,10 @@ private class StreamingResampler(private val sink: (FloatArray) -> Unit) {
 
     private fun ensureOutput(size: Int) {
         if (output.size < size) output = FloatArray(size)
+    }
+
+    private companion object {
+        const val CUTOFF_HZ = 8_000.0
+        const val FILTER_POLES = 4
     }
 }

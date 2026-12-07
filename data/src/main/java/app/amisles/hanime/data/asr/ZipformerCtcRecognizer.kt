@@ -89,9 +89,17 @@ internal class ZipformerCtcRecognizer(
         }
     }
 
+    /**
+     * CTC 贪心折叠。
+     *
+     * token 的结束时间取「它第一次被别的标签顶掉的那一帧」，而不是开始加一帧：一个长元音
+     * 会占掉十几帧，按一帧算会让句子结束得比声音早，还会让 CueSegmenter 把正常语速判成停顿
+     * 而断句。
+     */
     private fun decode(validFrames: Int): List<RecognizedToken> {
         val tokens = ArrayList<RecognizedToken>(validFrames / 2)
         var previous = -1
+        var startMs = -LEAD_MS
         for (frame in 0 until validFrames) {
             val row = logits[0][frame]
             var best = 0
@@ -102,20 +110,26 @@ internal class ZipformerCtcRecognizer(
                     best = index
                 }
             }
-            if (best != previous && best != BLANK_ID) {
-                val startMs = frame * FRAME_MS - LEAD_MS
-                if (startMs >= 0) {
-                    tokens += RecognizedToken(
-                        pieces.getOrNull(best).orEmpty(),
-                        startMs,
-                        startMs + FRAME_MS
-                    )
-                }
+            if (best == previous) continue
+            val nowMs = frame * FRAME_MS - LEAD_MS
+            if (previous > BLANK_ID && startMs >= 0) {
+                val piece = pieces.getOrNull(previous).orEmpty()
+                if (!isSpecial(piece)) tokens += RecognizedToken(piece, startMs, nowMs)
             }
+            startMs = nowMs
             previous = best
+        }
+        if (previous > BLANK_ID && startMs >= 0) {
+            val piece = pieces.getOrNull(previous).orEmpty()
+            val endMs = validFrames * FRAME_MS - LEAD_MS
+            if (!isSpecial(piece)) tokens += RecognizedToken(piece, startMs, endMs)
         }
         return tokens
     }
+
+    /** 词表里混着 `<blk>`、`<sos/eos>` 这类控制符，直接拼进字幕会露出尖括号。 */
+    private fun isSpecial(piece: String): Boolean =
+        piece.length >= 3 && piece.startsWith('<') && piece.endsWith('>')
 
     override fun close() {
         runCatching { interpreter.close() }
