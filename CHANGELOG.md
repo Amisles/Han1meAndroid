@@ -34,6 +34,7 @@
 
 ### 工程
 
+- 安装包瘦身：只保留 `arm64-v8a` / `armeabi-v7a` 原生库并按需压缩，release 包从 139 MB 降到 29 MB，debug 包从 218 MB 降到 58 MB
 - Android Lint 从「只记录」改为门禁：既有告警冻结在 `lint-baseline.xml`，新问题会让 CI 失败
 - Lint 基线由 96 项收敛到 51 项：修复装箱状态、KTX 调用、冗余 SDK 判断与日期格式化的 Locale 来源
 - CI 的 release 构建改为手动触发：日常提交只跑单测、lint 与 debug 构建，不再为每次推送付出约 7 分钟

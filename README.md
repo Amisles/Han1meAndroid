@@ -189,6 +189,8 @@ feature-* --> core:ui --> core:common
 
 ### 构建命令
 
+安装包只包含 `arm64-v8a` 与 `armeabi-v7a` 两套原生库，x86 已剔除：听译与翻译引擎的 `.so` 逐 ABI 各一份，四套齐全时体积翻倍，而 x86 只对模拟器有意义。原生库与 dex 在打包时压缩，安装时解开，release 包约 29 MB。
+
 ```bash
 # Debug 构建
 ./gradlew assembleDebug
