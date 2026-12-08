@@ -20,6 +20,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,6 +44,23 @@ class DownloadViewModel @Inject constructor(
     val localModels: StateFlow<List<LocalModelStatus>> = models.models
 
     val translationJobs: StateFlow<Map<String, VideoTranslationJob>> = translations.jobs
+
+    private val _translatedPaths = MutableStateFlow<Set<String>>(emptySet())
+
+    /** 已有译文字幕的文件路径：任务表只在内存里，重启后字幕是否还在只能问磁盘。 */
+    val translatedPaths: StateFlow<Set<String>> = _translatedPaths.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            combine(downloads.tasks, translations.jobs) { tasks, jobs ->
+                tasks.map { it.filePath } to jobs.values.map { it.videoId to it.status }
+            }
+                .distinctUntilChanged()
+                .collectLatest { (paths, _) ->
+                    _translatedPaths.value = translations.translatedPaths(paths)
+                }
+        }
+    }
 
     fun startTranslation(task: DownloadTask, asrModelId: String, translationModelId: String): StartTranslationResult =
         translations.start(

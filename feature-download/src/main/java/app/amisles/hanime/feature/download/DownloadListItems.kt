@@ -124,6 +124,7 @@ internal fun DownloadTaskItem(
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     translation: VideoTranslationJob? = null,
+    translated: Boolean = false,
 ) {
     val progress = if (task.totalBytes > 0) {
         task.downloadedBytes.toFloat() / task.totalBytes.toFloat()
@@ -281,6 +282,13 @@ internal fun DownloadTaskItem(
                             )
                         }
                     }
+                } else if (translated) {
+                    Text(
+                        text = stringResource(R.string.translate_state_completed),
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
                 }
             } else if (task.status == DownloadStatus.PENDING) {
                 Text(

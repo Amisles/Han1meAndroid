@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * 整片翻译的编排：解音轨 → 逐窗识别 → 逐句翻译 → 写出译文字幕。
@@ -90,6 +91,13 @@ internal class VideoTranslationManager @Inject constructor(
 
     override fun subtitlePathFor(videoPath: String): String? =
         SubtitleSidecar.findFor(File(videoPath))?.absolutePath
+
+    override suspend fun translatedPaths(videoPaths: Collection<String>): Set<String> =
+        withContext(Dispatchers.IO) {
+            videoPaths.filterTo(HashSet()) { path ->
+                path.isNotBlank() && SubtitleSidecar.findFor(File(path)) != null
+            }
+        }
 
     private suspend fun run(
         request: TranslationRequest,

@@ -452,7 +452,8 @@
     <string name="download_filter_completed">Completed</string>
     <string name="download_filter_failed">Failed</string>
     <string name="download_filter_paused">Paused</string>
-    <string name="download_sort_title">Sort</string>
+    <string name="download_filter_translating">Translating</string>
+    <string name="download_filter_translated">Translated</string>
     <string name="download_sort_added">Date added</string>
     <string name="download_sort_name">Name</string>
     <string name="download_sort_size">File size</string>
@@ -1348,7 +1349,7 @@
     <string name="translate_state_recognizing">Recognizing %1$d%%</string>
     <string name="translate_state_translating">Translating %1$d%%</string>
     <string name="translate_state_exporting">Writing subtitles %1$d%%</string>
-    <string name="translate_state_completed">Exported</string>
+    <string name="translate_state_completed">Translated</string>
     <string name="translate_state_failed">Translation failed</string>
     <string name="translate_state_cancelled">Cancelled</string>
     <string name="translate_error_source_missing">The original video file is missing</string>

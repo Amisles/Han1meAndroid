@@ -464,7 +464,8 @@
     <string name="download_filter_completed">已完成</string>
     <string name="download_filter_failed">失败</string>
     <string name="download_filter_paused">已暂停</string>
-    <string name="download_sort_title">排序</string>
+    <string name="download_filter_translating">翻译中</string>
+    <string name="download_filter_translated">已翻译</string>
     <string name="download_sort_added">添加时间</string>
     <string name="download_sort_name">名称</string>
     <string name="download_sort_size">文件大小</string>
@@ -1383,7 +1384,7 @@
     <string name="translate_state_recognizing">识别中 %1$d%%</string>
     <string name="translate_state_translating">翻译中 %1$d%%</string>
     <string name="translate_state_exporting">生成字幕中 %1$d%%</string>
-    <string name="translate_state_completed">已导出</string>
+    <string name="translate_state_completed">已翻译</string>
     <string name="translate_state_failed">翻译失败</string>
     <string name="translate_state_cancelled">已取消</string>
     <string name="translate_error_source_missing">原视频文件不存在</string>

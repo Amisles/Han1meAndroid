@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -21,13 +20,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Storage
 import app.amisles.hanime.domain.model.DownloadRenameResult
@@ -62,6 +55,7 @@ import app.amisles.hanime.domain.model.DownloadTask
 import app.amisles.hanime.domain.model.ModelInstallState
 import app.amisles.hanime.domain.model.ModelKind
 import app.amisles.hanime.domain.model.StartTranslationResult
+import app.amisles.hanime.core.ui.components.AnchorDropdownButton
 import app.amisles.hanime.core.ui.components.SearchField
 import app.amisles.hanime.core.ui.components.HintBanner
 import app.amisles.hanime.core.ui.components.WrappingActionRow
@@ -77,7 +71,7 @@ import app.amisles.hanime.core.common.AppFeatures
 import app.amisles.hanime.core.ui.util.AppSnackbar
 
 enum class DownloadFilter {
-    ALL, DOWNLOADING, COMPLETED, FAILED, PAUSED
+    ALL, DOWNLOADING, COMPLETED, FAILED, PAUSED, TRANSLATING, TRANSLATED
 }
 
 enum class DownloadSort {
@@ -119,6 +113,7 @@ fun DownloadScreen(
     val gateState by viewModel.gateState.collectAsStateWithLifecycle()
     val localModels by viewModel.localModels.collectAsStateWithLifecycle()
     val translationJobs by viewModel.translationJobs.collectAsStateWithLifecycle()
+    val translatedPaths by viewModel.translatedPaths.collectAsStateWithLifecycle()
     var translateTarget by remember { mutableStateOf<DownloadTask?>(null) }
     // 只有两类模型都装好才提供翻译入口：缺一个也跑不起来，露出按钮只会让人白点一次
     val translationReady = remember(localModels) {
@@ -143,12 +138,22 @@ fun DownloadScreen(
 
     var downloadFilter by remember { mutableStateOf(DownloadFilter.ALL) }
     var downloadSort by remember { mutableStateOf(DownloadSort.ADDED) }
+    var filterMenuExpanded by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     // 文件名搜索关键词：纯本地过滤已下载任务，输入即生效，不触发任何网络请求
     var nameQuery by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
 
-    val projection = rememberDownloadListProjection(tasks, downloadFilter, downloadSort, nameQuery)
+    val translationStates = remember(tasks, translationJobs, translatedPaths) {
+        downloadTranslationStates(tasks, translationJobs, translatedPaths)
+    }
+    val projection = rememberDownloadListProjection(
+        tasks = tasks,
+        filter = downloadFilter,
+        sort = downloadSort,
+        query = nameQuery,
+        translationStates = translationStates
+    )
     val downloadingTasks = projection.downloadingTasks
     val completedTasks = projection.completedTasks
     val pausedTasks = projection.pausedTasks
@@ -320,63 +325,38 @@ fun DownloadScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                        .padding(horizontal = 15.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    DownloadFilter.entries.forEach { filter ->
-                        FilterChip(
-                            selected = downloadFilter == filter,
-                            onClick = { downloadFilter = filter },
-                            label = { Text(stringResource(downloadFilterLabel(filter))) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            modifier = Modifier.padding(end = 6.dp)
-                        )
-                    }
+                    AnchorDropdownButton(
+                        selected = downloadFilter,
+                        selectedLabel = stringResource(downloadFilterLabel(downloadFilter)),
+                        options = DownloadFilter.entries,
+                        optionLabel = { stringResource(downloadFilterLabel(it)) },
+                        expanded = filterMenuExpanded,
+                        onExpandedChange = { filterMenuExpanded = it },
+                        onSelect = {
+                            downloadFilter = it
+                            filterMenuExpanded = false
+                        },
+                        width = 132.dp
+                    )
 
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.weight(1f))
 
-                    Box {
-                        Row(
-                            modifier = Modifier
-                                .clickable { sortMenuExpanded = true }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Sort,
-                                contentDescription = stringResource(R.string.download_sort_title),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(downloadSortLabel(downloadSort)),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = sortMenuExpanded,
-                            onDismissRequest = { sortMenuExpanded = false },
-                            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
-                        ) {
-                            DownloadSort.entries.forEach { sort ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(downloadSortLabel(sort))) },
-                                    onClick = {
-                                        downloadSort = sort
-                                        sortMenuExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
+                    AnchorDropdownButton(
+                        selected = downloadSort,
+                        selectedLabel = stringResource(downloadSortLabel(downloadSort)),
+                        options = DownloadSort.entries,
+                        optionLabel = { stringResource(downloadSortLabel(it)) },
+                        expanded = sortMenuExpanded,
+                        onExpandedChange = { sortMenuExpanded = it },
+                        onSelect = {
+                            downloadSort = it
+                            sortMenuExpanded = false
+                        },
+                        width = 132.dp
+                    )
                 }
             }
 
@@ -516,6 +496,7 @@ fun DownloadScreen(
                                 isSelectionMode = isSelectionMode,
                                 isSelected = task.id in selectedIds,
                                 translation = translationJobs[task.videoId],
+                                translated = task.filePath in translatedPaths,
                                 actions = DownloadItemActions(
                                     onToggleSelection = {
                                         selection.toggle(task.id)
@@ -572,6 +553,7 @@ fun DownloadScreen(
                                     isSelectionMode = isSelectionMode,
                                     isSelected = task.id in selectedIds,
                                     translation = translationJobs[task.videoId],
+                                    translated = task.filePath in translatedPaths,
                                     actions = DownloadItemActions(
                                         onToggleSelection = { selection.toggle(task.id) },
                                         onPauseClick = { viewModel.pauseDownload(task.id) },
@@ -803,6 +785,8 @@ private fun downloadFilterLabel(filter: DownloadFilter): Int = when (filter) {
     DownloadFilter.COMPLETED -> R.string.download_filter_completed
     DownloadFilter.FAILED -> R.string.download_filter_failed
     DownloadFilter.PAUSED -> R.string.download_filter_paused
+    DownloadFilter.TRANSLATING -> R.string.download_filter_translating
+    DownloadFilter.TRANSLATED -> R.string.download_filter_translated
 }
 
 private fun downloadSortLabel(sort: DownloadSort): Int = when (sort) {

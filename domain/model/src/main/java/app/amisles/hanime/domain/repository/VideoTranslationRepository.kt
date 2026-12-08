@@ -21,4 +21,7 @@ interface VideoTranslationRepository {
 
     /** 该视频已生成的字幕文件路径；没有字幕或字幕为空时返回 null。 */
     fun subtitlePathFor(videoPath: String): String?
+
+    /** 这批视频里已经有译文字幕的路径集合，供下载页区分「已翻译」。 */
+    suspend fun translatedPaths(videoPaths: Collection<String>): Set<String>
 }

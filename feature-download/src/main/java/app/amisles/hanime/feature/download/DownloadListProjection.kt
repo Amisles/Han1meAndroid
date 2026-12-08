@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import app.amisles.hanime.domain.model.DownloadStatus
 import app.amisles.hanime.domain.model.DownloadTask
+import app.amisles.hanime.domain.model.VideoTranslationJob
 
 internal data class DownloadTaskGroups(
     val downloading: List<DownloadTask>,
@@ -16,6 +17,8 @@ internal data class DownloadTaskGroups(
     val failed: List<DownloadTask>,
     val byId: Map<Int, DownloadTask>
 )
+
+internal enum class DownloadTranslationState { NONE, TRANSLATING, TRANSLATED }
 
 /**
  * 筛选 / 排序用的稳定键。
@@ -28,7 +31,8 @@ internal data class DownloadOrderKey(
     val title: String,
     val totalBytes: Long,
     // 仅「按进度排序」时把进度纳入键；否则进度变化不应引起重排
-    val progress: Float
+    val progress: Float,
+    val translation: DownloadTranslationState
 )
 
 internal data class DownloadListProjection(
@@ -82,7 +86,11 @@ internal fun groupDownloadTasks(tasks: List<DownloadTask>): DownloadTaskGroups {
     return DownloadTaskGroups(downloading, completed, paused, failed, byId)
 }
 
-internal fun downloadOrderKeys(tasks: List<DownloadTask>, sort: DownloadSort): List<DownloadOrderKey> =
+internal fun downloadOrderKeys(
+    tasks: List<DownloadTask>,
+    sort: DownloadSort,
+    translationStates: Map<String, DownloadTranslationState>
+): List<DownloadOrderKey> =
     tasks.map { task ->
         DownloadOrderKey(
             id = task.id,
@@ -93,9 +101,34 @@ internal fun downloadOrderKeys(tasks: List<DownloadTask>, sort: DownloadSort): L
                 task.downloadedBytes.toFloat() / task.totalBytes
             } else {
                 0f
-            }
+            },
+            translation = translationStates[task.filePath] ?: DownloadTranslationState.NONE
         )
     }
+
+/**
+ * 每个任务的译文状态，以文件路径为键。
+ *
+ * 同一 videoId 可以有多个画质各一份文件，字幕只跟着具体文件走，所以不能按 videoId 归并；
+ * 「已翻译」以字幕文件是否存在为准，内存里的任务表重启就没了。
+ */
+internal fun downloadTranslationStates(
+    tasks: List<DownloadTask>,
+    jobs: Map<String, VideoTranslationJob>,
+    translatedPaths: Set<String>
+): Map<String, DownloadTranslationState> {
+    val states = HashMap<String, DownloadTranslationState>(tasks.size * 2)
+    for (task in tasks) {
+        states[task.filePath] = when {
+            task.videoId.isNotBlank() && jobs[task.videoId]?.isActive == true ->
+                DownloadTranslationState.TRANSLATING
+
+            task.filePath in translatedPaths -> DownloadTranslationState.TRANSLATED
+            else -> DownloadTranslationState.NONE
+        }
+    }
+    return states
+}
 
 internal fun orderDownloadTaskIds(
     keys: List<DownloadOrderKey>,
@@ -111,6 +144,12 @@ internal fun orderDownloadTaskIds(
         DownloadFilter.COMPLETED -> keys.filter { it.status == DownloadStatus.COMPLETED }
         DownloadFilter.FAILED -> keys.filter { it.status == DownloadStatus.FAILED }
         DownloadFilter.PAUSED -> keys.filter { it.status == DownloadStatus.PAUSED }
+        DownloadFilter.TRANSLATING -> keys.filter {
+            it.translation == DownloadTranslationState.TRANSLATING
+        }
+        DownloadFilter.TRANSLATED -> keys.filter {
+            it.translation == DownloadTranslationState.TRANSLATED
+        }
     }
     val keyword = query.trim()
     val matching = if (keyword.isEmpty()) {
@@ -132,10 +171,13 @@ internal fun rememberDownloadListProjection(
     tasks: List<DownloadTask>,
     filter: DownloadFilter,
     sort: DownloadSort,
-    query: String
+    query: String,
+    translationStates: Map<String, DownloadTranslationState>
 ): DownloadListProjection {
     val groups = remember(tasks) { groupDownloadTasks(tasks) }
-    val keys = remember(tasks, sort) { downloadOrderKeys(tasks, sort) }
+    val keys = remember(tasks, sort, translationStates) {
+        downloadOrderKeys(tasks, sort, translationStates)
+    }
     val orderedIds = remember(keys, filter, sort, query) {
         orderDownloadTaskIds(keys, filter, sort, query)
     }
