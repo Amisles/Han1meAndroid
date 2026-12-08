@@ -482,7 +482,7 @@ private fun translationStatusText(job: VideoTranslationJob): String {
             TranslationStage.RECOGNIZING -> stringResource(R.string.translate_state_recognizing, percent)
 
             TranslationStage.TRANSLATING -> stringResource(R.string.translate_state_translating, percent)
-            TranslationStage.BURNING -> stringResource(R.string.translate_state_burning, percent)
+            TranslationStage.EXPORTING -> stringResource(R.string.translate_state_exporting, percent)
         }
 
         TranslationStatus.COMPLETED -> stringResource(R.string.translate_state_completed)
@@ -490,7 +490,6 @@ private fun translationStatusText(job: VideoTranslationJob): String {
             TranslationError.SOURCE_MISSING -> stringResource(R.string.translate_error_source_missing)
             TranslationError.NO_AUDIO -> stringResource(R.string.translate_error_no_audio)
             TranslationError.NO_SPEECH -> stringResource(R.string.translate_error_no_speech)
-            TranslationError.UNSUPPORTED_VIDEO -> stringResource(R.string.translate_error_unsupported_video)
             TranslationError.FAILED, null -> stringResource(R.string.translate_error_failed)
         }
 

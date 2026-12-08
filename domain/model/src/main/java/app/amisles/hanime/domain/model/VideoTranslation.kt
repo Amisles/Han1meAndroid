@@ -2,15 +2,14 @@ package app.amisles.hanime.domain.model
 
 enum class TranslationStatus { QUEUED, RUNNING, COMPLETED, FAILED, CANCELLED }
 
-/** 单次翻译的阶段，界面据此展示「识别中 / 翻译中 / 压制中」。 */
-enum class TranslationStage { PREPARING, RECOGNIZING, TRANSLATING, BURNING }
+/** 单次翻译的阶段，界面据此展示「识别中 / 翻译中 / 生成字幕中」。 */
+enum class TranslationStage { PREPARING, RECOGNIZING, TRANSLATING, EXPORTING }
 
 /** 失败原因用枚举跨层传递，界面负责本地化。 */
 enum class TranslationError {
     SOURCE_MISSING,
     NO_AUDIO,
     NO_SPEECH,
-    UNSUPPORTED_VIDEO,
     FAILED
 }
 
@@ -32,7 +31,7 @@ enum class StartTranslationResult {
 data class VideoTranslationJob(
     val videoId: String,
     val title: String,
-    val outputPath: String = "",
+    val subtitlePath: String = "",
     val status: TranslationStatus = TranslationStatus.QUEUED,
     val stage: TranslationStage = TranslationStage.PREPARING,
     val progress: Float = 0f,

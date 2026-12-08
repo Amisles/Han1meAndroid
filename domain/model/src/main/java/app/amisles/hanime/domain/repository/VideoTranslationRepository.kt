@@ -6,7 +6,7 @@ import app.amisles.hanime.domain.model.VideoTranslationJob
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 已下载视频的字幕翻译：音轨 → 识别 → 逐句翻译 → 烧录进画面并导出新文件。
+ * 已下载视频的字幕翻译：音轨 → 识别 → 逐句翻译 → 写出与视频同目录的译文字幕文件。
  *
  * 只接受本地文件：翻译是长任务，直链边下边算既不可续也吃流量。
  */
@@ -18,4 +18,7 @@ interface VideoTranslationRepository {
     fun start(request: TranslationRequest): StartTranslationResult
 
     fun cancel(videoId: String)
+
+    /** 该视频已生成的字幕文件路径；没有字幕或字幕为空时返回 null。 */
+    fun subtitlePathFor(videoPath: String): String?
 }

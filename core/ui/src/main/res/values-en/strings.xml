@@ -1347,14 +1347,13 @@
     <string name="translate_state_queued">Queued</string>
     <string name="translate_state_recognizing">Recognizing %1$d%%</string>
     <string name="translate_state_translating">Translating %1$d%%</string>
-    <string name="translate_state_burning">Rendering %1$d%%</string>
+    <string name="translate_state_exporting">Writing subtitles %1$d%%</string>
     <string name="translate_state_completed">Exported</string>
     <string name="translate_state_failed">Translation failed</string>
     <string name="translate_state_cancelled">Cancelled</string>
     <string name="translate_error_source_missing">The original video file is missing</string>
     <string name="translate_error_no_audio">This video has no audio track</string>
     <string name="translate_error_no_speech">No speech was recognized</string>
-    <string name="translate_error_unsupported_video">This video type is not supported (rotated or unsupported codec)</string>
     <string name="translate_error_failed">Translation failed, please retry</string>
     <string name="translate_started">Translation started, see the download card for progress</string>
     <string name="translate_cancel">Cancel translation</string>

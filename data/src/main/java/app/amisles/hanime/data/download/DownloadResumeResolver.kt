@@ -2,6 +2,7 @@ package app.amisles.hanime.data.download
 
 import android.content.Context
 import app.amisles.hanime.core.common.util.AppLogger
+import app.amisles.hanime.data.translation.SubtitleSidecar
 import app.amisles.hanime.domain.model.DownloadTask
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -130,9 +131,11 @@ internal class DownloadResumeResolver(
         runCatching { chunkedMarkerFile(taskId).delete() }
     }
 
-    /** 删除任务的本地文件：正片 + 分块位图表 + 其写入中间文件。幂等，失败仅记录。 */
+    /** 删除任务的本地文件：正片 + 译文字幕 + 分块位图表 + 其写入中间文件。幂等，失败仅记录。 */
     fun deleteFiles(task: DownloadTask) {
-        runCatching { File(task.filePath).takeIf { it.exists() }?.delete() }
+        val video = File(task.filePath)
+        runCatching { video.takeIf { it.exists() }?.delete() }
+        runCatching { SubtitleSidecar.fileFor(video).takeIf { it.exists() }?.delete() }
         runCatching { File(task.filePath + PARTMAP_SUFFIX).delete() }
         runCatching { File(task.filePath + PARTMAP_SUFFIX + ".tmp").delete() }
         clearChunked(task.id)

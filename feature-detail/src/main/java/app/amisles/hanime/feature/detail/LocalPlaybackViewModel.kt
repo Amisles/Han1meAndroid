@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.amisles.hanime.domain.model.WatchHistory
 import app.amisles.hanime.domain.repository.DownloadRepository
 import app.amisles.hanime.domain.repository.LibraryRepository
+import app.amisles.hanime.domain.repository.VideoTranslationRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
@@ -21,13 +22,15 @@ data class LocalPlaybackState(
     val playable: Boolean = true,
     val resumePositionMs: Long = 0L,
     val title: String = "",
-    val posterUrl: String = ""
+    val posterUrl: String = "",
+    val subtitlePath: String = ""
 )
 
 @HiltViewModel
 class LocalPlaybackViewModel @Inject constructor(
     private val library: LibraryRepository,
-    private val downloads: DownloadRepository
+    private val downloads: DownloadRepository,
+    private val translations: VideoTranslationRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LocalPlaybackState())
@@ -52,11 +55,15 @@ class LocalPlaybackViewModel @Inject constructor(
             val resume = withContext(Dispatchers.IO) {
                 runCatching { library.getWatchHistory(historyId)?.playbackPosition }.getOrNull() ?: 0L
             }
+            val subtitlePath = withContext(Dispatchers.IO) {
+                translations.subtitlePathFor(path).orEmpty()
+            }
             _state.value = LocalPlaybackState(
                 ready = true,
                 resumePositionMs = resume,
                 title = title,
-                posterUrl = posterUrl
+                posterUrl = posterUrl,
+                subtitlePath = subtitlePath
             )
         }
     }

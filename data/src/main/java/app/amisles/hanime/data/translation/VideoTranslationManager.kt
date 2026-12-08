@@ -1,6 +1,5 @@
 package app.amisles.hanime.data.translation
 
-import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.util.Log
 import app.amisles.hanime.core.common.util.AppLogger
@@ -22,7 +21,6 @@ import app.amisles.hanime.domain.model.TranslationStage
 import app.amisles.hanime.domain.model.TranslationStatus
 import app.amisles.hanime.domain.model.VideoTranslationJob
 import app.amisles.hanime.domain.repository.VideoTranslationRepository
-import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,14 +37,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * 整片翻译的编排：解音轨 → 逐窗识别 → 逐句翻译 → 烧录导出。
+ * 整片翻译的编排：解音轨 → 逐窗识别 → 逐句翻译 → 写出译文字幕。
  *
  * 全程串行：识别模型近 200MB、翻译模型近 110MB，两条流水线并行会把中端机打爆；
  * 排队中的任务在界面上仍是 QUEUED，用户能看到「已排队」而不是无响应。
  */
 @Singleton
 internal class VideoTranslationManager @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val store: ModelStore,
     private val translator: MarianOnnxTranslator
 ) : VideoTranslationRepository {
@@ -91,6 +88,9 @@ internal class VideoTranslationManager @Inject constructor(
         }
     }
 
+    override fun subtitlePathFor(videoPath: String): String? =
+        SubtitleSidecar.findFor(File(videoPath))?.absolutePath
+
     private suspend fun run(
         request: TranslationRequest,
         asrPack: ModelPack,
@@ -100,14 +100,12 @@ internal class VideoTranslationManager @Inject constructor(
         val videoId = request.videoId
         try {
             gate.withLock {
-                val output = outputFileFor(source)
                 val durationMs = probeDurationMs(source)
                 update(videoId) {
                     it.copy(
                         status = TranslationStatus.RUNNING,
                         stage = TranslationStage.RECOGNIZING,
-                        progress = 0f,
-                        outputPath = output.absolutePath
+                        progress = 0f
                     )
                 }
                 trace("开始识别：" + source.name + "，时长 " + durationMs + "ms")
@@ -138,29 +136,22 @@ internal class VideoTranslationManager @Inject constructor(
                 trace("翻译完成：" + translated.size + " 句，首句=" + translated.first().text)
 
                 update(videoId) {
-                    it.copy(stage = TranslationStage.BURNING, progress = STAGE_TRANSLATE)
+                    it.copy(stage = TranslationStage.EXPORTING, progress = STAGE_TRANSLATE)
                 }
-                trace("开始烧录：" + output.name)
-                SubtitleBurner().burn(source, output, translated) { fraction ->
-                    update(videoId) {
-                        it.copy(
-                            stage = TranslationStage.BURNING,
-                            progress = STAGE_TRANSLATE + fraction * (1f - STAGE_TRANSLATE)
-                        )
-                    }
-                }
+                val subtitle = SubtitleSidecar.fileFor(source)
+                trace("写出字幕：" + subtitle.name)
+                SubtitleSidecar.write(subtitle, translated)
 
                 update(videoId) {
                     it.copy(
                         status = TranslationStatus.COMPLETED,
-                        stage = TranslationStage.BURNING,
+                        stage = TranslationStage.EXPORTING,
                         progress = 1f,
-                        outputPath = output.absolutePath,
+                        subtitlePath = subtitle.absolutePath,
                         error = null
                     )
                 }
-                trace("烧录完成：" + output.absolutePath)
-                AppLogger.i(TAG, "翻译完成：" + videoId + " → " + output.absolutePath)
+                AppLogger.i(TAG, "翻译完成：" + videoId + " → " + subtitle.absolutePath)
             }
         } catch (e: CancellationException) {
             update(videoId) { it.copy(status = TranslationStatus.CANCELLED) }
@@ -175,14 +166,6 @@ internal class VideoTranslationManager @Inject constructor(
                 TranslationError.FAILED
             }
             logFailure(videoId, "音轨处理失败", e)
-            update(videoId) { it.copy(status = TranslationStatus.FAILED, error = error) }
-        } catch (e: BurnFailure) {
-            val error = when (e.reason) {
-                BurnFailure.Reason.NO_AUDIO -> TranslationError.NO_AUDIO
-                BurnFailure.Reason.UNSUPPORTED_VIDEO -> TranslationError.UNSUPPORTED_VIDEO
-                BurnFailure.Reason.ENCODE_FAILED -> TranslationError.FAILED
-            }
-            logFailure(videoId, "烧录失败", e)
             update(videoId) { it.copy(status = TranslationStatus.FAILED, error = error) }
         } catch (e: Exception) {
             logFailure(videoId, "翻译异常", e)
@@ -309,19 +292,6 @@ internal class VideoTranslationManager @Inject constructor(
         }
     }
 
-    /** 输出与原片同目录同名加 `_zh` 后缀，落在用户配置的下载目录里；同名已存在时追加序号。 */
-    private fun outputFileFor(source: File): File {
-        val parent = source.parentFile ?: context.getExternalFilesDir(null) ?: context.filesDir
-        val base = source.nameWithoutExtension
-        var candidate = File(parent, base + OUTPUT_SUFFIX + OUTPUT_EXTENSION)
-        var index = 2
-        while (candidate.exists()) {
-            candidate = File(parent, base + OUTPUT_SUFFIX + " (" + index + ")" + OUTPUT_EXTENSION)
-            index++
-        }
-        return candidate
-    }
-
     private fun publish(job: VideoTranslationJob) {
         _jobs.value = _jobs.value + (job.videoId to job)
     }
@@ -348,10 +318,7 @@ internal class VideoTranslationManager @Inject constructor(
     private companion object {
         const val TAG = "Translate"
 
-        const val OUTPUT_SUFFIX = "_zh"
-        const val OUTPUT_EXTENSION = ".mp4"
-
-        const val STAGE_RECOGNIZE = 0.40f
-        const val STAGE_TRANSLATE = 0.60f
+        const val STAGE_RECOGNIZE = 0.75f
+        const val STAGE_TRANSLATE = 0.98f
     }
 }
