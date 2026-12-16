@@ -24,7 +24,8 @@ class BackupManager @Inject constructor(
     private val settingsMapper: BackupSettingsMapper,
     private val downloads: DownloadRepository,
     private val codec: BackupJsonCodec,
-    private val uiConfig: UiConfigBackup
+    private val uiConfig: UiConfigBackup,
+    private val downloadValidator: BackupDownloadValidator
 ) : BackupRepository {
 
     override suspend fun exportBackup(): ByteArray =
@@ -80,6 +81,7 @@ class BackupManager @Inject constructor(
         // 全部条目解析成功后才允许进入写入阶段：任何一条损坏都整包拒绝，不做静默裁剪。
         val contents = codec.parseContents(files, manifest)
         validateContents(files, manifest, contents)
+        validateDownloads(contents)
         val previousSettings = settingsMapper.read()
         val previousUiConfig = uiConfig.read()
         downloads.suspendForBackupImport()
@@ -147,6 +149,14 @@ class BackupManager @Inject constructor(
         if (manifest.hasUiConfig && files[BackupFormat.ENTRY_UI_CONFIG] == null) {
             throw BackupError.InvalidEntry(BackupFormat.ENTRY_UI_CONFIG, "清单声明包含界面配置，但条目缺失")
         }
+    }
+
+    private fun validateDownloads(contents: BackupContents) {
+        val detail = downloadValidator.violation(
+            contents.downloads,
+            contents.settings?.downloadStoragePath
+        )
+        if (detail != null) throw BackupError.InvalidEntry(BackupFormat.ENTRY_DOWNLOADS, detail)
     }
 
     private suspend fun writeAutoBackup(policy: BackupConflictPolicy): String? = runCatching {

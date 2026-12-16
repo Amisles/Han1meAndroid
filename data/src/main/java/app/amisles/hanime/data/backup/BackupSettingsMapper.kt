@@ -10,7 +10,8 @@ import javax.inject.Singleton
 
 @Singleton
 class BackupSettingsMapper @Inject constructor(
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    private val downloadValidator: BackupDownloadValidator
 ) {
     fun read(): BackupSettings = BackupSettings(
         appLanguage = settings.appLanguage,
@@ -54,7 +55,9 @@ class BackupSettingsMapper @Inject constructor(
         s.videoDetailCacheLimit?.let { settings.setVideoDetailCacheLimit(it) }
         s.downloadRateLimit?.let { settings.setDownloadRateLimit(it) }
         s.subscriptionReminder?.let { settings.setSubscriptionReminder(it) }
-        s.downloadStoragePath?.let { settings.downloadStoragePath = it }
+        s.downloadStoragePath?.let { path ->
+            if (downloadValidator.isAllowedStoragePath(path)) settings.downloadStoragePath = path
+        }
         s.searchLayoutMode?.let { name ->
             SearchLayoutMode.entries.firstOrNull { it.name == name }
                 ?.let { settings.setSearchLayoutMode(it) }
