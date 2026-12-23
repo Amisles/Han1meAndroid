@@ -31,9 +31,11 @@ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridS
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -45,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.amisles.hanime.domain.model.HanimeBanner
 import app.amisles.hanime.domain.model.HanimeVideo
@@ -89,6 +93,7 @@ import app.amisles.hanime.core.ui.model.categories
 import app.amisles.hanime.core.ui.model.homeSectionTitleResMap
 import app.amisles.hanime.core.ui.theme.LocalUiConfig
 import app.amisles.hanime.core.ui.theme.UiConfig
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -170,6 +175,17 @@ fun HomeScreen(
     val challengeHost by viewModel.challengeHost.collectAsStateWithLifecycle()
     val appPrefs = LocalAppPreferences.current
     val siteUrl by appPrefs.baseUrlFlow.collectAsStateWithLifecycle()
+    var firstRunNoticeAcknowledged by rememberSaveable {
+        mutableStateOf(appPrefs.hints.firstRunNoticeAcknowledged)
+    }
+    if (!firstRunNoticeAcknowledged) {
+        FirstRunNoticeDialog(
+            onAcknowledge = {
+                appPrefs.hints.acknowledgeFirstRunNotice()
+                firstRunNoticeAcknowledged = true
+            }
+        )
+    }
     // 换站后回到首页必须重拉：LaunchedEffect 在页面重新进入组合时同样会重跑，是否真的换站由 VM 判定
     LaunchedEffect(siteUrl) { viewModel.refreshIfSiteChanged(siteUrl) }
     // 人机校验通过后自动重拉：否则用户要手动下拉一次才知道已经能用了
@@ -224,6 +240,48 @@ fun HomeScreen(
         onDismissWeeklyReport = { viewModel.dismissWeeklyReport() },
         onOpenWatchStats = onOpenWatchStats,
         onOpenSiteSettings = onOpenSiteSettings
+    )
+}
+
+@Composable
+private fun FirstRunNoticeDialog(onAcknowledge: () -> Unit) {
+    var remainingSeconds by rememberSaveable { mutableStateOf(10) }
+    LaunchedEffect(Unit) {
+        while (remainingSeconds > 0) {
+            delay(1_000L)
+            remainingSeconds -= 1
+        }
+    }
+    AlertDialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(
+                text = stringResource(R.string.first_run_notice_title),
+                fontWeight = FontWeight.SemiBold
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.first_run_notice_body),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onAcknowledge,
+                enabled = remainingSeconds == 0
+            ) {
+                Text(
+                    if (remainingSeconds > 0) {
+                        stringResource(R.string.first_run_notice_acknowledge_countdown, remainingSeconds)
+                    } else {
+                        stringResource(R.string.first_run_notice_acknowledge)
+                    }
+                )
+            }
+        }
     )
 }
 

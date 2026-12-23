@@ -59,6 +59,7 @@ internal object PreferenceKeys {
     const val COMIC_READER_BLACK = "comic_reader_black"
     const val SKIPPED_UPDATE_VERSION = "skipped_update_version"
     const val AUTO_CHECK_UPDATE = "auto_check_update"
+    const val FIRST_RUN_NOTICE_ACKNOWLEDGED = "first_run_notice_acknowledged"
     const val APP_LOCK_ENABLED = "app_lock_enabled"
     const val APP_LOCK_PIN_SALT = "app_lock_pin_salt"
     const val APP_LOCK_PIN_HASH = "app_lock_pin_hash"

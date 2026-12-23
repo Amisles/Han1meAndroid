@@ -40,6 +40,10 @@
     <!-- Home -->
     <string name="home_load_failed">首页加载失败</string>
     <string name="home_continue_removed">已从继续观看移除</string>
+    <string name="first_run_notice_title">使用前须知</string>
+    <string name="first_run_notice_body">本应用完全免费，是 Han1me 官方网站的第三方客户端。应用内所有视频的版权均归 Han1me 官方及视频作者所有，本应用仅提供媒体展示，不存储任何视频内容。</string>
+    <string name="first_run_notice_acknowledge">我已知晓</string>
+    <string name="first_run_notice_acknowledge_countdown">我已知晓（%1$d s）</string>
     
     <!-- Search -->
     <string name="search_placeholder">输入关键词搜索</string>

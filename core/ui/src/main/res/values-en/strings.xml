@@ -33,6 +33,10 @@
     <string name="common_playlist_videos_count">%1$d videos</string>
     <string name="home_load_failed">Failed to load home page</string>
     <string name="home_continue_removed">Removed from Continue watching</string>
+    <string name="first_run_notice_title">Before You Start</string>
+    <string name="first_run_notice_body">This app is completely free and is a third-party client of the official Han1me website. All videos shown in the app remain the property of Han1me and their respective creators; the app only presents media and stores no video content.</string>
+    <string name="first_run_notice_acknowledge">I understand</string>
+    <string name="first_run_notice_acknowledge_countdown">I understand (%1$d s)</string>
     <string name="search_placeholder">Enter keywords to search</string>
     <string name="search_history_cleared">Search history cleared</string>
     <string name="search_history">Search History</string>

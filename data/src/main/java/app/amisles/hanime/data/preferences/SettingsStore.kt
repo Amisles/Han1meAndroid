@@ -287,6 +287,8 @@ class SettingsStore @Inject constructor(
     override val autoCheckEnabled: Boolean get() = _autoCheckUpdateFlow.value
     override val acknowledgedCrashFile: String
         get() = storage.readString(PreferenceKeys.ACKNOWLEDGED_CRASH, "").orEmpty()
+    override val firstRunNoticeAcknowledged: Boolean
+        get() = storage.readBoolean(PreferenceKeys.FIRST_RUN_NOTICE_ACKNOWLEDGED, false)
     override val notificationPromptShown: Boolean
         get() = storage.readBoolean(PreferenceKeys.NOTIFICATION_PROMPT_SHOWN, false)
     override val subscriptionSeenVideoIds: Set<String>
@@ -566,6 +568,10 @@ class SettingsStore @Inject constructor(
 
     override fun setAcknowledgedCrashFile(name: String) {
         storage.write { putString(PreferenceKeys.ACKNOWLEDGED_CRASH, name) }
+    }
+
+    override fun acknowledgeFirstRunNotice() {
+        storage.write { putBoolean(PreferenceKeys.FIRST_RUN_NOTICE_ACKNOWLEDGED, true) }
     }
 
     override fun markNotificationPromptShown() {

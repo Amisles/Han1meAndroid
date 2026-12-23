@@ -8,6 +8,9 @@ package app.amisles.hanime.domain.preferences
  */
 interface UiHintStore {
 
+    val firstRunNoticeAcknowledged: Boolean
+    fun acknowledgeFirstRunNotice()
+
     val notificationPromptShown: Boolean
     fun markNotificationPromptShown()
 
