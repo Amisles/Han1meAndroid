@@ -52,9 +52,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Storage
 import app.amisles.hanime.domain.model.DownloadRenameResult
 import app.amisles.hanime.domain.model.DownloadTask
-import app.amisles.hanime.domain.model.ModelInstallState
-import app.amisles.hanime.domain.model.ModelKind
-import app.amisles.hanime.domain.model.StartTranslationResult
 import app.amisles.hanime.core.ui.components.AnchorDropdownButton
 import app.amisles.hanime.core.ui.components.SearchField
 import app.amisles.hanime.core.ui.components.HintBanner
@@ -71,7 +68,7 @@ import app.amisles.hanime.core.common.AppFeatures
 import app.amisles.hanime.core.ui.util.AppSnackbar
 
 enum class DownloadFilter {
-    ALL, DOWNLOADING, COMPLETED, FAILED, PAUSED, TRANSLATING, TRANSLATED
+    ALL, DOWNLOADING, COMPLETED, FAILED, PAUSED
 }
 
 enum class DownloadSort {
@@ -111,16 +108,6 @@ fun DownloadScreen(
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val storageInfo by viewModel.storageInfo.collectAsStateWithLifecycle()
     val gateState by viewModel.gateState.collectAsStateWithLifecycle()
-    val localModels by viewModel.localModels.collectAsStateWithLifecycle()
-    val translationJobs by viewModel.translationJobs.collectAsStateWithLifecycle()
-    val translatedPaths by viewModel.translatedPaths.collectAsStateWithLifecycle()
-    var translateTarget by remember { mutableStateOf<DownloadTask?>(null) }
-    // 只有两类模型都装好才提供翻译入口：缺一个也跑不起来，露出按钮只会让人白点一次
-    val translationReady = remember(localModels) {
-        val installed = localModels.filter { it.state is ModelInstallState.Installed }
-        installed.any { it.model.kind == ModelKind.ASR } &&
-            installed.any { it.model.kind == ModelKind.TRANSLATION }
-    }
     // 不用 rememberSaveable：面板是一次性的浮层，离开页面再回来不应保持展开
     var showStoragePanel by remember { mutableStateOf(false) }
     var showQuickDownloadHint by remember { mutableStateOf(AppFeatures.ONBOARDING_ENABLED && !appPrefs.hints.downloadQuickHintDismissed) }
@@ -144,15 +131,11 @@ fun DownloadScreen(
     var nameQuery by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
 
-    val translationStates = remember(tasks, translationJobs, translatedPaths) {
-        downloadTranslationStates(tasks, translationJobs, translatedPaths)
-    }
     val projection = rememberDownloadListProjection(
         tasks = tasks,
         filter = downloadFilter,
         sort = downloadSort,
-        query = nameQuery,
-        translationStates = translationStates
+        query = nameQuery
     )
     val downloadingTasks = projection.downloadingTasks
     val completedTasks = projection.completedTasks
@@ -495,8 +478,6 @@ fun DownloadScreen(
                                 task = task,
                                 isSelectionMode = isSelectionMode,
                                 isSelected = task.id in selectedIds,
-                                translation = translationJobs[task.videoId],
-                                translated = task.filePath in translatedPaths,
                                 actions = DownloadItemActions(
                                     onToggleSelection = {
                                         selection.toggle(task.id)
@@ -507,16 +488,6 @@ fun DownloadScreen(
                                         // 删除已完成任务会连带删除本地文件，先确认
                                         deleteTargetId = task.id
                                         showDeleteConfirm = true
-                                    },
-                                    onTranslateClick = if (translationReady && task.filePath.isNotBlank()) {
-                                        { translateTarget = task }
-                                    } else {
-                                        null
-                                    },
-                                    onCancelTranslationClick = {
-                                        task.videoId.takeIf { it.isNotBlank() }?.let {
-                                            viewModel.cancelTranslation(it)
-                                        }
                                     }
                                 )
                             )
@@ -552,8 +523,6 @@ fun DownloadScreen(
                                     task = task,
                                     isSelectionMode = isSelectionMode,
                                     isSelected = task.id in selectedIds,
-                                    translation = translationJobs[task.videoId],
-                                    translated = task.filePath in translatedPaths,
                                     actions = DownloadItemActions(
                                         onToggleSelection = { selection.toggle(task.id) },
                                         onPauseClick = { viewModel.pauseDownload(task.id) },
@@ -566,16 +535,6 @@ fun DownloadScreen(
                                             // 删除已完成任务会连带删除本地文件，先确认
                                             deleteTargetId = task.id
                                             showDeleteConfirm = true
-                                        },
-                                        onTranslateClick = if (translationReady && task.filePath.isNotBlank()) {
-                                            { translateTarget = task }
-                                        } else {
-                                            null
-                                        },
-                                        onCancelTranslationClick = {
-                                            task.videoId.takeIf { it.isNotBlank() }?.let {
-                                                viewModel.cancelTranslation(it)
-                                            }
                                         }
                                     )
                                 )
@@ -655,25 +614,6 @@ fun DownloadScreen(
                 showDeleteConfirm = false
             },
             messageTextAlign = TextAlign.Center
-        )
-    }
-
-    val translationTask = translateTarget
-    if (translationTask != null) {
-        VideoTranslationSheet(
-            models = localModels,
-            onConfirm = { asrModelId, translationModelId ->
-                translateTarget = null
-                val result = viewModel.startTranslation(translationTask, asrModelId, translationModelId)
-                val message = when (result) {
-                    StartTranslationResult.STARTED -> R.string.translate_started
-                    StartTranslationResult.ALREADY_RUNNING -> R.string.translate_state_queued
-                    StartTranslationResult.MODELS_UNAVAILABLE -> R.string.translate_sheet_empty
-                    StartTranslationResult.SOURCE_UNAVAILABLE -> R.string.translate_error_source_missing
-                }
-                AppSnackbar.show(resources.getString(message))
-            },
-            onDismiss = { translateTarget = null }
         )
     }
 
@@ -785,8 +725,6 @@ private fun downloadFilterLabel(filter: DownloadFilter): Int = when (filter) {
     DownloadFilter.COMPLETED -> R.string.download_filter_completed
     DownloadFilter.FAILED -> R.string.download_filter_failed
     DownloadFilter.PAUSED -> R.string.download_filter_paused
-    DownloadFilter.TRANSLATING -> R.string.download_filter_translating
-    DownloadFilter.TRANSLATED -> R.string.download_filter_translated
 }
 
 private fun downloadSortLabel(sort: DownloadSort): Int = when (sort) {

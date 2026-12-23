@@ -179,8 +179,6 @@ feature-* --> core:ui --> core:common
 
 ### Commands
 
-The APK ships only `arm64-v8a` and `armeabi-v7a` native libraries; x86 is dropped because the ASR and translation engines carry one `.so` per ABI, which doubles the payload for emulator-only targets. Native libraries and dex are compressed in the archive and extracted at install time, leaving a release APK of about 29 MB.
-
 ```bash
 # Debug build
 ./gradlew assembleDebug

@@ -8,21 +8,12 @@ import app.amisles.hanime.domain.model.DownloadGateState
 import app.amisles.hanime.domain.model.DownloadRenameResult
 import app.amisles.hanime.domain.model.DownloadStorageInfo
 import app.amisles.hanime.domain.model.DownloadTask
-import app.amisles.hanime.domain.model.LocalModelStatus
-import app.amisles.hanime.domain.model.StartTranslationResult
-import app.amisles.hanime.domain.model.TranslationRequest
-import app.amisles.hanime.domain.model.VideoTranslationJob
 import app.amisles.hanime.domain.repository.DownloadRepository
-import app.amisles.hanime.domain.repository.ModelRepository
-import app.amisles.hanime.domain.repository.VideoTranslationRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,46 +25,9 @@ private const val MAX_MIGRATION_BYTES = 64L * 1024 * 1024
 
 @HiltViewModel
 class DownloadViewModel @Inject constructor(
-    private val downloads: DownloadRepository,
-    private val models: ModelRepository,
-    private val translations: VideoTranslationRepository
+    private val downloads: DownloadRepository
 ) : ViewModel() {
     val tasks: StateFlow<List<DownloadTask>> = downloads.tasks
-
-    /** 可下载模型与其安装状态：翻译入口只在两类模型都就绪时出现。 */
-    val localModels: StateFlow<List<LocalModelStatus>> = models.models
-
-    val translationJobs: StateFlow<Map<String, VideoTranslationJob>> = translations.jobs
-
-    private val _translatedPaths = MutableStateFlow<Set<String>>(emptySet())
-
-    /** 已有译文字幕的文件路径：任务表只在内存里，重启后字幕是否还在只能问磁盘。 */
-    val translatedPaths: StateFlow<Set<String>> = _translatedPaths.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            combine(downloads.tasks, translations.jobs) { tasks, jobs ->
-                tasks.map { it.filePath } to jobs.values.map { it.videoId to it.status }
-            }
-                .distinctUntilChanged()
-                .collectLatest { (paths, _) ->
-                    _translatedPaths.value = translations.translatedPaths(paths)
-                }
-        }
-    }
-
-    fun startTranslation(task: DownloadTask, asrModelId: String, translationModelId: String): StartTranslationResult =
-        translations.start(
-            TranslationRequest(
-                videoId = task.videoId,
-                title = task.title,
-                sourcePath = task.filePath,
-                asrModelId = asrModelId,
-                translationModelId = translationModelId
-            )
-        )
-
-    fun cancelTranslation(videoId: String) = translations.cancel(videoId)
 
     /** 调度闸门：以 blocked / blockedReasons 表示是否因条件不满足而阻塞，用于列表顶部提示。 */
     val gateState: StateFlow<DownloadGateState> = downloads.gateState

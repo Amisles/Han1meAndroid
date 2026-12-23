@@ -45,12 +45,6 @@ android {
         versionName = versionProperties.getProperty("versionName").trim()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        // 识别与翻译引擎的 .so 逐 ABI 一份，四个分支占了包体九成以上。
-        // 只发 ARM：x86 分支仅模拟器用得上，却让包体翻倍
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
     }
 
     signingConfigs {
@@ -95,9 +89,8 @@ android {
 
 androidComponents {
     onVariants { variant ->
-        // 两者的默认都是「按页对齐、不压缩、直接 mmap」：启动快，但包体要全额买单。
-        // 压缩后 .so 与 dex 各降到四成左右，代价是安装时解压、磁盘上多占一份
-        variant.packaging.jniLibs.useLegacyPackaging.set(true)
+        // dex 默认「按页对齐、不压缩、直接 mmap」：启动快，但包体要全额买单。
+        // 压缩后体积降到四成左右，代价是安装时解压、磁盘上多占一份
         variant.packaging.dex.useLegacyPackaging.set(true)
     }
 }

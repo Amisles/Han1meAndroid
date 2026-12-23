@@ -28,10 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import app.amisles.hanime.core.ui.R
 import app.amisles.hanime.core.ui.theme.LocalAppPreferences
@@ -39,7 +36,6 @@ import app.amisles.hanime.core.ui.theme.currentWindowSizeInfo
 import app.amisles.hanime.feature.detail.components.VideoPlayer
 import app.amisles.hanime.feature.detail.components.formatTime
 import java.io.File
-import java.util.Locale
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -98,19 +94,11 @@ fun LocalPlayerScreen(
 
     // 装载本地文件。必须等续播点读到再 prepare：VideoPlayer 只在 READY 时应用续播，
     // 先就绪会让首次跳转被跳过，表现为「离线播放从不续播」。
-    LaunchedEffect(filePath, playable, exoPlayer, playbackState.ready, playbackState.subtitlePath) {
+    LaunchedEffect(filePath, playable, exoPlayer, playbackState.ready) {
         val path = filePath
         val player = exoPlayer
         if (!playbackState.ready || player == null || !playable || path.isNullOrEmpty()) return@LaunchedEffect
-        val subtitlePath = playbackState.subtitlePath
-        player.setMediaItem(localMediaItem(path, subtitlePath))
-        if (subtitlePath.isNotEmpty()) {
-            // 侧挂字幕是唯一文本轨，不显式声明语种与「允许未定语种」时默认轨道选择器不会自动选中
-            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                .setPreferredTextLanguage(Locale.CHINESE.language)
-                .setSelectUndeterminedTextLanguage(true)
-                .build()
-        }
+        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))))
         player.prepare()
         player.play()
     }
@@ -209,21 +197,4 @@ fun LocalPlayerScreen(
                 .padding(16.dp)
         )
     }
-}
-
-@androidx.annotation.OptIn(UnstableApi::class)
-private fun localMediaItem(videoPath: String, subtitlePath: String): MediaItem {
-    val builder = MediaItem.Builder().setUri(Uri.fromFile(File(videoPath)))
-    if (subtitlePath.isNotEmpty()) {
-        builder.setSubtitleConfigurations(
-            listOf(
-                MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(File(subtitlePath)))
-                    .setMimeType(MimeTypes.APPLICATION_SUBRIP)
-                    .setLanguage(Locale.CHINESE.language)
-                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                    .build()
-            )
-        )
-    }
-    return builder.build()
 }

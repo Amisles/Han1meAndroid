@@ -1,7 +1,5 @@
 package app.amisles.hanime.feature.detail.components
 
-import android.graphics.Color
-import android.graphics.Typeface
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxScope
@@ -18,7 +16,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import app.amisles.hanime.domain.preferences.PlayerResizeMode
 import coil3.compose.AsyncImage
@@ -59,17 +56,6 @@ internal fun BoxScope.PlayerSurface(
             PlayerView(ctx).apply {
                 player = exoPlayer
                 useController = false
-                // 译文字幕叠在片源自带的画面字幕之上，加半透明底衬才读得清；与原先烧录时的字幕带一致
-                subtitleView?.setStyle(
-                    CaptionStyleCompat(
-                        Color.WHITE,
-                        Color.argb(140, 0, 0, 0),
-                        Color.TRANSPARENT,
-                        CaptionStyleCompat.EDGE_TYPE_NONE,
-                        Color.TRANSPARENT,
-                        Typeface.DEFAULT_BOLD
-                    )
-                )
                 viewRef?.view = this
             }
         },

@@ -3,7 +3,6 @@ package app.amisles.hanime.data.download
 import android.content.Context
 import app.amisles.hanime.core.common.util.AppLogger
 import app.amisles.hanime.data.parser.ParserUtils
-import app.amisles.hanime.data.translation.SubtitleSidecar
 import app.amisles.hanime.domain.model.DownloadRenameResult
 import app.amisles.hanime.domain.model.DownloadStatus
 import app.amisles.hanime.domain.model.DownloadStorageInfo
@@ -189,10 +188,6 @@ internal class DownloadStorageMaintenance(
             // 改名期间任务被删除或重新下载：把文件名退回去，避免留下一条没人引用的文件
             if (renamed != current) runCatching { renamed.renameTo(current) }
             return@withContext DownloadRenameResult.FAILED
-        }
-        // 字幕按「与视频同名」的约定挂载，文件名不同步就跟不上视频了
-        if (renamed != current) {
-            runCatching { SubtitleSidecar.fileFor(current).renameTo(SubtitleSidecar.fileFor(renamed)) }
         }
         persistence.enqueue(updated)
         AppLogger.log("DownloadManager", "重命名任务 $taskId: ${task.title} -> $title")
