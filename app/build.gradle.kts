@@ -87,16 +87,7 @@ android {
     }
 }
 
-androidComponents {
-    onVariants { variant ->
-        // dex 默认「按页对齐、不压缩、直接 mmap」：启动快，但包体要全额买单。
-        // 压缩后体积降到四成左右，代价是安装时解压、磁盘上多占一份
-        variant.packaging.dex.useLegacyPackaging.set(true)
-    }
-}
-
 baselineProfile {
-    // 生成结果写回源码目录，随 release 一起打包；否则每次都得手动拷贝
     saveInSrc = true
 }
 
@@ -113,7 +104,7 @@ dependencies {
 
     implementation(project(":data"))
     implementation(project(":domain:model"))
-    
+
     implementation(project(":feature-home"))
     implementation(project(":feature-search"))
     implementation(project(":feature-detail"))
@@ -140,7 +131,6 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-    // 图片网络层直接在 ImageHttpClient 里构建 OkHttpClient，需要显式依赖
     implementation(libs.okhttp)
 
     implementation(libs.hilt.android)
