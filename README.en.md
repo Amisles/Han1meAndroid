@@ -106,7 +106,6 @@ hanime/
 |   |-- ui/
 |   |   |-- theme/              # HanimeTheme (MD3 color scheme, typography, press feedback)
 |   |   |-- components/         # BottomNav / NavRail / quick-actions host
-|   |   |-- onboarding/         # First-run onboarding
 |   |   `-- viewmodel/          # Shared ViewModels
 |   `-- res/                    # App resources (icons, notification channel, FileProvider)
 |

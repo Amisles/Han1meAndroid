@@ -287,16 +287,8 @@ class SettingsStore @Inject constructor(
     override val autoCheckEnabled: Boolean get() = _autoCheckUpdateFlow.value
     override val acknowledgedCrashFile: String
         get() = storage.readString(PreferenceKeys.ACKNOWLEDGED_CRASH, "").orEmpty()
-    override val onboardingDone: Boolean
-        get() = storage.readBoolean(PreferenceKeys.ONBOARDING_DONE, false)
     override val notificationPromptShown: Boolean
         get() = storage.readBoolean(PreferenceKeys.NOTIFICATION_PROMPT_SHOWN, false)
-    override val homeLongPressHintDismissed: Boolean
-        get() = storage.readBoolean(PreferenceKeys.HOME_LONG_PRESS_HINT_DISMISSED, false)
-    override val downloadQuickHintDismissed: Boolean
-        get() = storage.readBoolean(PreferenceKeys.DOWNLOAD_QUICK_HINT_DISMISSED, false)
-    override val playerGestureIntroShown: Boolean
-        get() = storage.readBoolean(PreferenceKeys.PLAYER_GESTURE_INTRO_SHOWN, false)
     override val subscriptionSeenVideoIds: Set<String>
         get() = storage.readString(PreferenceKeys.SUBSCRIPTION_SEEN_IDS, "")
             .orEmpty()
@@ -576,24 +568,8 @@ class SettingsStore @Inject constructor(
         storage.write { putString(PreferenceKeys.ACKNOWLEDGED_CRASH, name) }
     }
 
-    override fun markOnboardingDone() {
-        storage.write { putBoolean(PreferenceKeys.ONBOARDING_DONE, true) }
-    }
-
     override fun markNotificationPromptShown() {
         storage.write { putBoolean(PreferenceKeys.NOTIFICATION_PROMPT_SHOWN, true) }
-    }
-
-    override fun dismissHomeLongPressHint() {
-        storage.write { putBoolean(PreferenceKeys.HOME_LONG_PRESS_HINT_DISMISSED, true) }
-    }
-
-    override fun dismissDownloadQuickHint() {
-        storage.write { putBoolean(PreferenceKeys.DOWNLOAD_QUICK_HINT_DISMISSED, true) }
-    }
-
-    override fun markPlayerGestureIntroShown() {
-        storage.write { putBoolean(PreferenceKeys.PLAYER_GESTURE_INTRO_SHOWN, true) }
     }
 
     override fun weeklyReportDismissedWeek(): String = _weeklyReportDismissedWeek.value

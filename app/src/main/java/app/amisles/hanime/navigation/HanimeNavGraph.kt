@@ -11,7 +11,6 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import app.amisles.hanime.core.common.AppFeatures
 import app.amisles.hanime.domain.model.ComicDirectoryKind
 import app.amisles.hanime.feature.comic.ComicDetailScreen
 import app.amisles.hanime.feature.comic.ComicDirectoryResultScreen
@@ -47,7 +46,6 @@ import app.amisles.hanime.feature.settings.UpdateScreen
 import app.amisles.hanime.feature.home.list.PlaylistDetailScreen
 import app.amisles.hanime.feature.home.list.PlaylistListPageScreen
 import app.amisles.hanime.feature.home.list.VideoListPageScreen
-import app.amisles.hanime.ui.onboarding.OnboardingHost
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
@@ -414,18 +412,8 @@ internal fun HanimeNavGraph(
         }
         composable("about") {
             AboutScreen(
-                onBackClick = { navController.popBackStack() },
-                onOpenGuide = { navController.navigate("onboarding") }
+                onBackClick = { navController.popBackStack() }
             )
-        }
-        if (AppFeatures.ONBOARDING_ENABLED) {
-            composable("onboarding") {
-                OnboardingHost(
-                    replayMode = true,
-                    onNavigate = { route -> navController.navigate(route) },
-                    onComplete = { navController.popBackStack() }
-                )
-            }
         }
         composable(
             route = "settings?openBaseUrl={openBaseUrl}",

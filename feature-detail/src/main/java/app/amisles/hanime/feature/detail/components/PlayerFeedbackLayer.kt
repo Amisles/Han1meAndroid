@@ -42,7 +42,6 @@ internal fun BoxScope.PlayerFeedbackLayer(
     boostSpeed: Float,
     showBoostSlideHint: Boolean,
     gestureHint: String?,
-    showGestureIntro: Boolean,
     isInPip: Boolean,
     sleepTimer: PlayerSleepTimer,
     isBuffering: Boolean,
@@ -57,14 +56,13 @@ internal fun BoxScope.PlayerFeedbackLayer(
     onResetZoom: () -> Unit
 ) {
     // 手势提示覆盖层：长按加速期间常驻显示实时倍率（上下滑动即时变化，松手才消失）；
-    // 其余手势提示沿用 800ms 自动清除；首次播放的入门提示由 showGestureIntro 控制时长
+    // 其余手势提示沿用 800ms 自动清除
     val boostText = if (isLongPressBoost) {
         stringResource(R.string.player_long_press_boost, trimSpeedText(boostSpeed))
     } else {
         null
     }
-    val introText = if (showGestureIntro) stringResource(R.string.player_gesture_intro) else null
-    val hintText = boostText ?: gestureHint ?: introText
+    val hintText = boostText ?: gestureHint
     if (hintText != null && !isInPip) {
         Box(
             modifier = Modifier

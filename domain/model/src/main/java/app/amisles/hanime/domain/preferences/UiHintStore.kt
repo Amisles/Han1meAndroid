@@ -8,20 +8,8 @@ package app.amisles.hanime.domain.preferences
  */
 interface UiHintStore {
 
-    val onboardingDone: Boolean
-    fun markOnboardingDone()
-
-    val playerGestureIntroShown: Boolean
-    fun markPlayerGestureIntroShown()
-
     val notificationPromptShown: Boolean
     fun markNotificationPromptShown()
-
-    val downloadQuickHintDismissed: Boolean
-    fun dismissDownloadQuickHint()
-
-    val homeLongPressHintDismissed: Boolean
-    fun dismissHomeLongPressHint()
 
     fun weeklyReportDismissedWeek(): String
     fun setWeeklyReportDismissedWeek(weekKey: String)

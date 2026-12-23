@@ -44,7 +44,6 @@ internal data class HomeFeedInput(
     val widthClass: WindowWidthSizeClass,
     val columns: Int,
     val twoColumnSections: Boolean,
-    val showLongPressHint: Boolean,
     val showCategoryBar: Boolean,
     val showRefreshError: Boolean,
     val twoColumnHero: Boolean,
@@ -78,7 +77,6 @@ internal fun planHomeFeed(input: HomeFeedInput): HomeFeedPlan {
     }
     val headKeys = buildList {
         add("home-header")
-        if (input.showLongPressHint) add("home-long-press-hint")
         if (input.showCategoryBar) add("home-category")
         if (input.showRefreshError) add("home-refresh-error")
         if (input.twoColumnHero) {

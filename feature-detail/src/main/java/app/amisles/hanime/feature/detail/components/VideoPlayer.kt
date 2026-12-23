@@ -81,7 +81,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.media3.common.util.UnstableApi
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.exoplayer.ExoPlayer
-import app.amisles.hanime.core.common.AppFeatures
 import app.amisles.hanime.core.ui.R
 import app.amisles.hanime.core.ui.components.LocalPrivacyMode
 import app.amisles.hanime.core.ui.theme.HanimePrimary
@@ -253,7 +252,6 @@ fun VideoPlayer(
     // 手势状态
     val gestureHintState = remember { mutableStateOf<String?>(null) }
     var gestureHint by gestureHintState
-    var showGestureIntro by remember { mutableStateOf(AppFeatures.ONBOARDING_ENABLED && !appPrefs.hints.playerGestureIntroShown) }
     val lastTapTimeState = remember { mutableLongStateOf(0L) }
     var lastTapTime by lastTapTimeState
     // 进度预览的目标位置：null = 未在拖动。滑动手势与进度条共用这一个来源
@@ -673,14 +671,6 @@ fun VideoPlayer(
         }
     }
 
-    // 首次播放的入门提示：展示满 3.5s 才落盘已读，中途退出播放页则下次重新出现
-    LaunchedEffect(Unit) {
-        if (!showGestureIntro) return@LaunchedEffect
-        delay(3_500L)
-        appPrefs.hints.markPlayerGestureIntroShown()
-        showGestureIntro = false
-    }
-
     // 进度预览取帧：拖动期间保留上一帧，避免每换一个位置都先闪成无图再补图
     LaunchedEffect(seekPreview, currentSourceUrl, activeLayout.showSeekPreview) {
         val target = seekPreview
@@ -775,7 +765,6 @@ fun VideoPlayer(
             boostSpeed = boostSpeed,
             showBoostSlideHint = showBoostSlideHint,
             gestureHint = gestureHint,
-            showGestureIntro = showGestureIntro,
             isInPip = isInPip,
             sleepTimer = sleepTimer,
             isBuffering = isBuffering,

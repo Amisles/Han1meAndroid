@@ -13,8 +13,7 @@ private val hiddenRoutes = setOf(
     "comicTags",
     "comicArtists",
     "watchStats",
-    "batchDownload",
-    "onboarding"
+    "batchDownload"
 )
 
 private val hiddenPrefixes = listOf(

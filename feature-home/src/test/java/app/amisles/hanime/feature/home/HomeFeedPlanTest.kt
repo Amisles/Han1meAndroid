@@ -26,11 +26,11 @@ class HomeFeedPlanTest {
         val plan = planHomeFeed(input())
 
         assertEquals(
-            listOf("home-header", "home-long-press-hint", "home-category", "home-section-0-B"),
-            plan.itemKeys.take(4)
+            listOf("home-header", "home-category", "home-section-0-B"),
+            plan.itemKeys.take(3)
         )
-        assertEquals(3, plan.sectionTitleToIndex["B"])
-        assertTrue(plan.itemKeys.indexOf("home-section-1-A") > 3)
+        assertEquals(2, plan.sectionTitleToIndex["B"])
+        assertTrue(plan.itemKeys.indexOf("home-section-1-A") > 2)
     }
 
     @Test
@@ -56,7 +56,6 @@ class HomeFeedPlanTest {
         widthClass = WindowWidthSizeClass.Compact,
         columns = 2,
         twoColumnSections = false,
-        showLongPressHint = true,
         showCategoryBar = true,
         showRefreshError = false,
         twoColumnHero = false,

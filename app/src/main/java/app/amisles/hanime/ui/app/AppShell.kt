@@ -42,15 +42,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import app.amisles.hanime.MainActivity
-import app.amisles.hanime.core.common.AppFeatures
 import app.amisles.hanime.core.ui.components.LocalVideoLocalState
 import app.amisles.hanime.core.ui.theme.NavigationStyle
 import app.amisles.hanime.core.ui.theme.UiConfigStore
 import app.amisles.hanime.core.ui.theme.currentWindowSizeInfo
 import app.amisles.hanime.core.ui.util.AppSnackbar
 import app.amisles.hanime.domain.model.HanimeVideo
-import app.amisles.hanime.domain.preferences.UiHintStore
 import app.amisles.hanime.domain.repository.CrashSettings
 import app.amisles.hanime.domain.repository.UpdateRepository
 import app.amisles.hanime.navigation.HanimeNavGraph
@@ -72,14 +69,13 @@ import kotlinx.coroutines.launch
 /**
  * 应用级外壳：只负责导航骨架、抽屉、快捷操作与全局浮层编排。
  *
- * 页面内容由 [HanimeNavGraph] 提供；启动检查、更新提示、崩溃与引导等一次性流程在
+ * 页面内容由 [HanimeNavGraph] 提供；启动检查、更新提示与崩溃等一次性流程在
  * AppOverlays.kt 的宿主里各自管理状态，避免继续堆积到根组合函数。
  */
 @Composable
 fun HanimeApp(
     updateRepository: UpdateRepository,
-    crashSettings: CrashSettings,
-    hints: UiHintStore
+    crashSettings: CrashSettings
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -139,16 +135,6 @@ fun HanimeApp(
             )
             if (result == SnackbarResult.ActionPerformed) event.onAction?.invoke()
         }
-    }
-
-    var onboardingDone by rememberSaveable {
-        mutableStateOf(!AppFeatures.ONBOARDING_ENABLED || hints.onboardingDone)
-    }
-    val deepLinkLaunch = remember {
-        val action = activity?.intent?.action
-        action == MainActivity.ACTION_OPEN_VIDEO ||
-            action == MainActivity.ACTION_PLAY_LOCAL ||
-            action == MainActivity.ACTION_OPEN_DOWNLOADS
     }
 
     Box(
@@ -248,19 +234,8 @@ fun HanimeApp(
 
         CloudflareChallengeHost()
         CrashNoticeHost(crashSettings) { navController.navigate("crashLog") }
-        OnboardingGate(
-            done = onboardingDone,
-            currentRoute = currentRoute,
-            deepLinkLaunch = deepLinkLaunch,
-            onDone = {
-                hints.markOnboardingDone()
-                onboardingDone = true
-            },
-            onNavigate = { route -> navController.navigate(route) }
-        )
         UpdatePromptHost(
             updateRepository = updateRepository,
-            onboardingDone = onboardingDone,
             onOpenUpdate = { navController.navigate("update") }
         )
     }

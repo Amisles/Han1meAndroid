@@ -62,7 +62,6 @@ import app.amisles.hanime.domain.repository.AppearanceSettings
 import app.amisles.hanime.domain.repository.CrashSettings
 import app.amisles.hanime.domain.repository.SettingsRepository
 import app.amisles.hanime.domain.repository.UpdateRepository
-import app.amisles.hanime.domain.preferences.UiHintStore
 import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 import app.amisles.hanime.core.ui.theme.UiConfigStore
 import app.amisles.hanime.core.ui.components.LocalPrivacyMode
@@ -115,9 +114,6 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var crashSettings: CrashSettings
-
-    @Inject
-    lateinit var hints: UiHintStore
 
     @Inject
     lateinit var appLock: AppLockSettings
@@ -240,8 +236,7 @@ class MainActivity : ComponentActivity() {
                         AppLockGate(appLock = appLock) {
                             HanimeApp(
                                 updateRepository = updateRepository,
-                                crashSettings = crashSettings,
-                                hints = hints
+                                crashSettings = crashSettings
                             )
                         }
                     }

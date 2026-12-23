@@ -115,7 +115,6 @@ hanime/
 |   |-- ui/
 |   |   |-- theme/              # HanimeTheme（MD3 色板、Typography、状态层点击反馈）
 |   |   |-- components/         # BottomNav / NavRail / 播放器快捷操作宿主
-|   |   |-- onboarding/         # 首次启动引导页
 |   |   `-- viewmodel/          # 共享 ViewModel
 |   `-- res/                    # 应用级资源（图标、通知渠道、FileProvider）
 |

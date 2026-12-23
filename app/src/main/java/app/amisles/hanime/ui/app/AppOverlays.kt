@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.amisles.hanime.core.common.AppFeatures
 import app.amisles.hanime.core.common.util.CrashLogger
 import app.amisles.hanime.core.common.util.CrashRecord
 import app.amisles.hanime.core.ui.R
@@ -23,7 +22,6 @@ import app.amisles.hanime.domain.repository.CrashSettings
 import app.amisles.hanime.domain.repository.UpdateRepository
 import app.amisles.hanime.feature.settings.UpdateAvailableDialog
 import app.amisles.hanime.feature.settings.network.CloudflareChallengeDialog
-import app.amisles.hanime.ui.onboarding.OnboardingHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -89,29 +87,8 @@ internal fun CrashNoticeHost(crashSettings: CrashSettings, onOpenLogs: () -> Uni
 }
 
 @Composable
-internal fun OnboardingGate(
-    done: Boolean,
-    currentRoute: String,
-    deepLinkLaunch: Boolean,
-    onDone: () -> Unit,
-    onNavigate: (String) -> Unit
-) {
-    val onboardingEnabled = AppFeatures.ONBOARDING_ENABLED
-    var ready by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(done, currentRoute, deepLinkLaunch) {
-        if (!onboardingEnabled || done || deepLinkLaunch || currentRoute != "home") return@LaunchedEffect
-        delay(1_200L)
-        ready = true
-    }
-    if (onboardingEnabled && ready && !done && currentRoute == "home") {
-        OnboardingHost(onNavigate = onNavigate, onComplete = onDone)
-    }
-}
-
-@Composable
 internal fun UpdatePromptHost(
     updateRepository: UpdateRepository,
-    onboardingDone: Boolean,
     onOpenUpdate: () -> Unit
 ) {
     val availableUpdate by updateRepository.availableUpdate.collectAsStateWithLifecycle()
@@ -134,7 +111,7 @@ internal fun UpdatePromptHost(
     }
 
     val pending = availableUpdate
-    if (promptReady && onboardingDone && pending != null &&
+    if (promptReady && pending != null &&
         pending.versionName != currentSkippedVersion &&
         pending.versionName != dismissedVersion
     ) {

@@ -32,7 +32,6 @@
     <string name="common_videos">影片</string>
     <string name="common_playlist_videos_count">%1$d 部影片</string>
     <string name="home_load_failed">首頁載入失敗</string>
-    <string name="home_long_press_hint">長按影片卡片可快速收藏、下載、分享或稍後觀看</string>
     <string name="home_continue_removed">已從繼續觀看移除</string>
     <string name="search_placeholder">輸入關鍵詞搜尋</string>
     <string name="search_history_cleared">搜尋紀錄已清空</string>
@@ -440,7 +439,6 @@
 
     <string name="download_empty">暫無下載任務</string>
     <string name="download_empty_hint">去詳情頁下載影片吧</string>
-    <string name="download_quick_download_hint">在影片詳情頁選畫質下載，或長按影片卡片快速加入，完成後可在此離線播放</string>
     <string name="download_downloading">下載中</string>
     <string name="download_paused">已暫停</string>
     <string name="download_failed">下載失敗</string>
@@ -809,7 +807,6 @@
     <string name="about_project_links">專案連結</string>
     <string name="about_github_repo">GitHub 儲存庫</string>
     <string name="about_feedback">問題回報</string>
-    <string name="about_user_guide">使用說明</string>
     <string name="about_feature_1">影片瀏覽與搜尋</string>
     <string name="about_feature_2">HLS 串流媒體播放</string>
     <string name="about_feature_3">影片離線下載</string>
@@ -900,7 +897,6 @@
     <string name="player_zoom">缩放: %sx</string>
     <string name="player_long_press_boost">加速 %sx</string>
     <string name="player_boost_slide_hint">上下滑動調速</string>
-    <string name="player_gesture_intro">長按畫面可加速播放，雙擊兩側可快進快退</string>
     <string name="player_sleep_timer">定時關閉</string>
     <string name="player_sleep_minutes">%1$d 分鐘</string>
     <string name="player_sleep_episode">播完目前集數</string>
@@ -1268,29 +1264,6 @@
     <string name="cloud_watch_later_empty_hint">在影片列表或詳情頁點「稍後觀看」即可加入</string>
     <string name="cloud_watch_later_login_required">登入後可查看稍後觀看</string>
     <string name="cloud_playlist_created_by">由 %1$s 建立</string>
-    <!-- Onboarding -->
-    <string name="onboarding_skip">跳過</string>
-    <string name="onboarding_welcome_title">歡迎使用 Han1me</string>
-    <string name="onboarding_welcome_body">本應用為第三方用戶端，所有內容均來自第三方網站，應用本身不儲存任何影片。繼續使用即表示你確認已年滿 18 歲，並將遵守當地法律法規。</string>
-    <string name="onboarding_welcome_confirm">我已知曉，繼續</string>
-    <string name="onboarding_next">繼續</string>
-    <string name="onboarding_basics_title">三步上手</string>
-    <string name="onboarding_basics_tabs">底部三個標籤：首頁 · 搜尋 · 下載</string>
-    <string name="onboarding_basics_drawer">首頁右上角選單或向右滑動，開啟「我的」：收藏、歷史、訂閱、設定都在這裡</string>
-    <string name="onboarding_basics_long_press">長按任意影片卡片：快速收藏、下載、分享、稍後觀看</string>
-    <string name="onboarding_connectivity_title">檢查網站連線</string>
-    <string name="onboarding_probe_running">正在檢查網站連線狀態…</string>
-    <string name="onboarding_probe_ok">網站連線正常（%1$d ms）</string>
-    <string name="onboarding_probe_fail">網站暫時無法連線</string>
-    <string name="onboarding_probe_fail_reason_url">官網網址格式無效，請檢查鏡像站設定</string>
-    <string name="onboarding_probe_fail_reason_dns">網域名稱解析失敗，網站網域可能已更換</string>
-    <string name="onboarding_probe_fail_reason_timeout">連線逾時，可能需要更換鏡像站</string>
-    <string name="onboarding_probe_fail_reason_io">網路連線失敗，請檢查網路</string>
-    <string name="onboarding_action_mirror">設定鏡像站</string>
-    <string name="onboarding_action_diagnostics">網路診斷</string>
-    <string name="onboarding_action_retry">重試</string>
-    <string name="onboarding_privacy_hint">可在設定中開啟隱私模式，通知欄磁磚可一鍵隱藏內容</string>
-    <string name="onboarding_done">開始使用</string>
 
     <!-- Relative Time -->
     <string name="time_just_now">剛剛</string>

@@ -67,12 +67,10 @@ import app.amisles.hanime.domain.model.WatchLaterVideo
 import app.amisles.hanime.domain.model.WeeklyReportStats
 import app.amisles.hanime.domain.model.isAuthorBlocked
 import app.amisles.hanime.domain.model.withoutBlockedAuthors
-import app.amisles.hanime.core.common.AppFeatures
 import app.amisles.hanime.core.ui.R
 import app.amisles.hanime.core.ui.components.Banner
 import app.amisles.hanime.core.ui.components.CategoryScroll
 import app.amisles.hanime.core.ui.components.Header
-import app.amisles.hanime.core.ui.components.HintBanner
 import app.amisles.hanime.core.ui.components.KaomojiErrorView
 import app.amisles.hanime.core.ui.components.ThumbnailPrefetcher
 import app.amisles.hanime.core.ui.util.ErrorKind
@@ -265,11 +263,9 @@ fun HomeScreenContent(
     val scope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
     val sizeInfo = currentWindowSizeInfo()
-    val appPrefs = LocalAppPreferences.current
     val cfg = LocalUiConfig.current
     val homeConfig = LocalHomeSectionConfig.current
     var selectedCategory by remember { mutableStateOf(categories[0].label) }
-    var showLongPressHint by remember { mutableStateOf(AppFeatures.ONBOARDING_ENABLED && !appPrefs.hints.homeLongPressHintDismissed) }
 
     val isCompactWidth = sizeInfo.widthClass == WindowWidthSizeClass.Compact
     val twoColumnSections = remember(sizeInfo) { homeTwoColumnSections(sizeInfo) }
@@ -284,7 +280,7 @@ fun HomeScreenContent(
     val twoColumnHero = heroLayout.twoColumn && banner != null
     val feedPlan = remember(
         sections, homeConfig, sizeInfo.widthClass, columns, twoColumnSections,
-        showLongPressHint, cfg.homeShowCategoryBar, error != null, sections.isNotEmpty(),
+        cfg.homeShowCategoryBar, error != null, sections.isNotEmpty(),
         twoColumnHero, banner != null, continueWatching.isNotEmpty(), watchLater.isNotEmpty(),
         weeklyReportVisible, weeklyReport != null
     ) {
@@ -295,7 +291,6 @@ fun HomeScreenContent(
                 widthClass = sizeInfo.widthClass,
                 columns = columns,
                 twoColumnSections = twoColumnSections,
-                showLongPressHint = showLongPressHint,
                 showCategoryBar = cfg.homeShowCategoryBar,
                 showRefreshError = error != null && sections.isNotEmpty(),
                 twoColumnHero = twoColumnHero,
@@ -366,19 +361,6 @@ fun HomeScreenContent(
                 onProfileClick = onProfileClick,
                 onComicClick = onComicClick
             )
-        }
-
-        if (showLongPressHint) {
-            item(key = "home-long-press-hint", span = StaggeredGridItemSpan.FullLine) {
-                HintBanner(
-                    text = stringResource(R.string.home_long_press_hint),
-                    onDismiss = {
-                        appPrefs.hints.dismissHomeLongPressHint()
-                        showLongPressHint = false
-                    },
-                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 4.dp)
-                )
-            }
         }
 
         if (cfg.homeShowCategoryBar) {

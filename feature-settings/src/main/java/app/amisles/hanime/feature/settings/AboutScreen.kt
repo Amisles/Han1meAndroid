@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
@@ -49,7 +48,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.amisles.hanime.core.common.AppFeatures
 import app.amisles.hanime.core.ui.components.ScreenHeader
 import app.amisles.hanime.core.ui.R
 import androidx.compose.material3.MaterialTheme
@@ -174,8 +172,7 @@ private val openSourceProjects = listOf(
 
 @Composable
 fun AboutScreen(
-    onBackClick: () -> Unit = {},
-    onOpenGuide: () -> Unit = {}
+    onBackClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val appVersion = remember {
@@ -323,27 +320,7 @@ fun AboutScreen(
                                 )
                             }
                         }
-                        if (AppFeatures.ONBOARDING_ENABLED) Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenGuide() }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = stringResource(R.string.about_user_guide),
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
                         }
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
