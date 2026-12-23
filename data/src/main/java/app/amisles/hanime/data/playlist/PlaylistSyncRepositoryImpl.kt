@@ -76,20 +76,12 @@ class PlaylistSyncRepositoryImpl @Inject constructor(
         val userId = activeUserId()
         if (userId.isBlank() || target.isBlank() || videoIds.isEmpty()) return 0
         videoIds.forEach { engine.setSaved(userId, it, target, true) }
-        settings.playlistMigrationDone = true
         engine.flush(userId)
+        if (engine.pendingCount(userId) == 0) {
+            settings.playlistMigrationDone = true
+        }
         return videoIds.size
     }
 
-    private var lastUserId: String = ""
-
-    private suspend fun activeUserId(): String {
-        val current = if (session.isLoggedIn) session.savedUserId else ""
-        if (current == lastUserId) return current
-        val previous = lastUserId
-        lastUserId = current
-        if (previous.isNotBlank()) runCatching { store.clear(previous) }
-        if (current.isNotBlank()) runCatching { engine.flush(current) }
-        return current
-    }
+    private fun activeUserId(): String = if (session.isLoggedIn) session.savedUserId else ""
 }

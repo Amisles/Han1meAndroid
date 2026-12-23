@@ -84,6 +84,11 @@ class DetailViewModel @Inject constructor(
 
     private var currentVideoId: String = ""
     private var currentVideoUrl: String = ""
+    private var detailVideoId: String = ""
+    private var subtitleSwitchJob: Job? = null
+    private var refreshSourcesJob: Job? = null
+    private var subtitlePrefRollback: Pair<String, String>? = null
+    private var subtitleSwitchGeneration = 0L
 
     // 供 UI 层获取当前视频 ID
     val videoId: String get() = currentVideoId
@@ -112,8 +117,23 @@ class DetailViewModel @Inject constructor(
         AppLogger.d("DetailViewModel", "loadVideoDetail called, url: ${videoUrl.redactUrlForLog()}")
         _error.value = null
 
+        subtitlePrefRollback?.let { pending ->
+            subtitlePrefRollback = null
+            if (playerSettings.subtitleLang == pending.first) {
+                playerSettings.setSubtitleLang(pending.second)
+            }
+        }
+        subtitleSwitchGeneration++
+        subtitleSwitchJob?.cancel()
+        subtitleSwitchJob = null
+        _subtitleSwitching.value = false
+        refreshSourcesJob?.cancel()
+        refreshSourcesJob = null
+        detailVideoId = ""
+
         currentVideoId = extractVideoId(videoUrl)
         currentVideoUrl = videoUrl
+        val requestVideoId = currentVideoId
         videoSwitch.switchTo(currentVideoId)
 
         // 切换视频时清空本 VM 的画质、加载态与稍后观看态，使新视频可被重新加载。
@@ -148,6 +168,7 @@ class DetailViewModel @Inject constructor(
                                 "Got video detail main info: ${detail.title}, sources: ${detail.videoSources.size}"
                             )
                             _videoDetail.value = detail
+                            detailVideoId = requestVideoId
 
                             // 登录用户 ID：以订阅表单的 subscribe-user-id 优先，缺失时回退 currentUserId
                             val resolvedUserId = detail.subscribeUserId.ifBlank { detail.currentUserId }
@@ -182,6 +203,11 @@ class DetailViewModel @Inject constructor(
     private fun isSameVideoAsRequest(requestVideoId: String): Boolean =
         requestVideoId == currentVideoId
 
+    private fun isDetailForRequest(requestVideoId: String, requestUrl: String): Boolean =
+        isSameVideoAsRequest(requestVideoId) &&
+            detailVideoId == requestVideoId &&
+            (requestVideoId.isNotEmpty() || requestUrl == currentVideoUrl)
+
     fun loadDownloadQualities() {
         val requestVideoId = currentVideoId
         val subtitleLang = _videoDetail.value?.subtitleLang.orEmpty()
@@ -191,26 +217,33 @@ class DetailViewModel @Inject constructor(
     /**
      * 切换字幕语种：只换解析出来的视频直链，详情页的标题、简介、标签仍是默认语种渲染的那份。
      *
-     * 站点把简繁字幕做成两份文件，换语种必须回站点重抓一次；抓不到就回滚偏好，
-     * 否则下次进来会按一个从未拿到直链的语种再抓一次。
+     * 站点把简繁字幕做成两份文件，仓储层按全局字幕偏好选抓目标语种直链，故发起前须先乐观写入偏好；
+     * 未成功落地或页面已换走时必须在结算中回滚原偏好，否则下次进来会按一个从未拿到直链的语种再抓一次。
      */
     fun switchSubtitleLang(lang: String) {
         val detail = _videoDetail.value ?: return
-        if (detail.subtitleLang.isEmpty() || lang == detail.subtitleLang || _subtitleSwitching.value) return
+        if (detail.subtitleLang.isEmpty() || lang == detail.subtitleLang || subtitleSwitchJob?.isActive == true) return
         val requestVideoId = currentVideoId
+        val requestUrl = currentVideoUrl
+        if (!isDetailForRequest(requestVideoId, requestUrl)) return
         val previous = playerSettings.subtitleLang
+        val pendingPair = lang to previous
+        subtitlePrefRollback = pendingPair
         playerSettings.setSubtitleLang(lang)
         _subtitleSwitching.value = true
-        viewModelScope.launch {
+        val generation = ++subtitleSwitchGeneration
+        subtitleSwitchJob = viewModelScope.launch {
+            var committed = false
             try {
-                val fresh = content.getVideoDetail(currentVideoUrl).getOrNull()
+                val fresh = content.getVideoDetail(requestUrl).getOrNull()
                 val current = _videoDetail.value
-                if (!isSameVideoAsRequest(requestVideoId)) return@launch
+                if (!isDetailForRequest(requestVideoId, requestUrl)) return@launch
                 if (fresh == null || current == null || fresh.subtitleLang != lang) {
-                    playerSettings.setSubtitleLang(previous)
                     _messages.trySend(R.string.error_load_detail_failed)
                     return@launch
                 }
+                committed = true
+                if (subtitlePrefRollback === pendingPair) subtitlePrefRollback = null
                 _videoDetail.value = current.copy(
                     videoSources = fresh.videoSources,
                     defaultSourceUrl = fresh.defaultSourceUrl,
@@ -218,7 +251,15 @@ class DetailViewModel @Inject constructor(
                 )
                 _sourceReloadToken.value++
             } finally {
-                _subtitleSwitching.value = false
+                if (!committed && subtitlePrefRollback === pendingPair) {
+                    subtitlePrefRollback = null
+                    if (playerSettings.subtitleLang == lang) {
+                        playerSettings.setSubtitleLang(previous)
+                    }
+                }
+                if (subtitleSwitchGeneration == generation) {
+                    _subtitleSwitching.value = false
+                }
             }
         }
     }
@@ -268,23 +309,20 @@ class DetailViewModel @Inject constructor(
     suspend fun getSavedPlaybackPosition(videoId: String): Long =
         libraryActions.savedPosition(videoId)
 
-    private var refreshingSources = false
-
     fun refreshVideoSources() {
-        if (currentVideoUrl.isBlank() || refreshingSources) return
-        refreshingSources = true
-        viewModelScope.launch {
-            try {
-                val fresh = content.getVideoDetail(currentVideoUrl).getOrNull() ?: return@launch
-                val current = _videoDetail.value ?: return@launch
-                _videoDetail.value = current.copy(
-                    videoSources = fresh.videoSources,
-                    defaultSourceUrl = fresh.defaultSourceUrl,
-                    subtitleLang = fresh.subtitleLang
-                )
-            } finally {
-                refreshingSources = false
-            }
+        val requestVideoId = currentVideoId
+        val requestUrl = currentVideoUrl
+        if (requestUrl.isBlank() || refreshSourcesJob?.isActive == true) return
+        if (!isDetailForRequest(requestVideoId, requestUrl)) return
+        refreshSourcesJob = viewModelScope.launch {
+            val fresh = content.getVideoDetail(requestUrl).getOrNull() ?: return@launch
+            if (!isDetailForRequest(requestVideoId, requestUrl)) return@launch
+            val current = _videoDetail.value ?: return@launch
+            _videoDetail.value = current.copy(
+                videoSources = fresh.videoSources,
+                defaultSourceUrl = fresh.defaultSourceUrl,
+                subtitleLang = fresh.subtitleLang
+            )
         }
     }
 

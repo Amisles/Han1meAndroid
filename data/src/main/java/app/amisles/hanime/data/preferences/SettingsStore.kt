@@ -351,18 +351,37 @@ class SettingsStore @Inject constructor(
         val salt = PinHasher.newSalt()
         val hash = PinHasher.hash(pin, salt)
         if (hash.isEmpty()) return@withContext false
-        val written = storage.writeBlocking {
-            putBoolean(PreferenceKeys.APP_LOCK_ENABLED, true)
+        val previousSalt = storage.readString(PreferenceKeys.APP_LOCK_PIN_SALT, null)
+        val previousHash = storage.readString(PreferenceKeys.APP_LOCK_PIN_HASH, null)
+        val pinSaved = storage.writeBlocking {
             putString(PreferenceKeys.APP_LOCK_PIN_SALT, salt)
             putString(PreferenceKeys.APP_LOCK_PIN_HASH, hash)
         }
-        if (written) _appLockEnabledFlow.value = true
-        written
+        if (!pinSaved) return@withContext false
+        val enabledSaved = storage.writeBlocking {
+            putBoolean(PreferenceKeys.APP_LOCK_ENABLED, true)
+        }
+        if (!enabledSaved) {
+            storage.writeBlocking {
+                if (previousSalt != null && previousHash != null) {
+                    putString(PreferenceKeys.APP_LOCK_PIN_SALT, previousSalt)
+                    putString(PreferenceKeys.APP_LOCK_PIN_HASH, previousHash)
+                } else {
+                    remove(PreferenceKeys.APP_LOCK_PIN_SALT)
+                    remove(PreferenceKeys.APP_LOCK_PIN_HASH)
+                }
+            }
+            return@withContext false
+        }
+        _appLockEnabledFlow.value = true
+        true
     }
 
     override fun disableAppLock() {
-        storage.write {
+        storage.writeBlocking {
             putBoolean(PreferenceKeys.APP_LOCK_ENABLED, false)
+        }
+        storage.write {
             remove(PreferenceKeys.APP_LOCK_PIN_SALT)
             remove(PreferenceKeys.APP_LOCK_PIN_HASH)
         }

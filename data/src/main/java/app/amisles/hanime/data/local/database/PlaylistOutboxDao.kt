@@ -9,8 +9,17 @@ import app.amisles.hanime.data.local.entity.PlaylistOutboxEntity
 @Dao
 interface PlaylistOutboxDao {
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun enqueue(row: PlaylistOutboxEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(row: PlaylistOutboxEntity): Long
+
+    @Query(
+        "UPDATE playlist_outbox SET desired = :desired, createdAt = :createdAt, attempts = 0, nextAttemptAt = 0 " +
+            "WHERE userId = :userId AND videoId = :videoId AND target = :target"
+    )
+    suspend fun updateIntent(userId: String, videoId: String, target: String, desired: Boolean, createdAt: Long): Int
+
+    @Query("SELECT * FROM playlist_outbox WHERE userId = :userId AND videoId = :videoId AND target = :target")
+    suspend fun find(userId: String, videoId: String, target: String): PlaylistOutboxEntity?
 
     @Query(
         "SELECT * FROM playlist_outbox WHERE userId = :userId AND nextAttemptAt <= :now " +
@@ -24,8 +33,11 @@ interface PlaylistOutboxDao {
     @Query("DELETE FROM playlist_outbox WHERE id = :id")
     suspend fun removeById(id: Long)
 
-    @Query("UPDATE playlist_outbox SET attempts = :attempts, nextAttemptAt = :nextAttemptAt WHERE id = :id")
-    suspend fun postpone(id: Long, attempts: Int, nextAttemptAt: Long)
+    @Query(
+        "UPDATE playlist_outbox SET attempts = :attempts, nextAttemptAt = :nextAttemptAt " +
+            "WHERE id = :id AND desired = :expectedDesired"
+    )
+    suspend fun postpone(id: Long, expectedDesired: Boolean, attempts: Int, nextAttemptAt: Long)
 
     @Query("DELETE FROM playlist_outbox WHERE userId = :userId")
     suspend fun clear(userId: String)

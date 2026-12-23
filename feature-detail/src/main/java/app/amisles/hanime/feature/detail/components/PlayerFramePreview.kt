@@ -23,6 +23,11 @@ import androidx.core.graphics.scale
 import app.amisles.hanime.core.common.util.BrowserUserAgent
 import app.amisles.hanime.domain.remote.VideoAntiHotlink
 import java.util.LinkedHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 /**
  * 拖动进度时的画面预览取帧器。
@@ -32,14 +37,25 @@ import java.util.LinkedHashMap
  *
  * 直链必须带上与播放器一致的 User-Agent 与防盗链 Referer，否则 CDN 直接回 403、取帧恒为空。
  * 连续取帧失败达到上限后才放弃该源：单次超时不该葬送整次播放的预览，而每次拖动都重试又会把拖动变成一次超时等待。
+ *
+ * 建连与解码在实例专属单线程串行执行，[release] 仅排队释放后立即返回并关闭线程池：取帧阻塞期间页面销毁时，
+ * 主线程既不能抢监视器锁等待 IO/native 阻塞（ANR），也不能并发释放正在解码的 retriever（native 崩溃）。
  */
-internal object PlayerFramePreview {
+internal class PlayerFramePreview {
 
-    private const val BUCKET_MS = 1_000L
-    private const val CACHE_SIZE = 16
-    private const val MAX_WIDTH_PX = 320
-    private const val MAX_FRAME_FAILURES = 3
-    private const val HLS_SUFFIX = ".m3u8"
+    companion object {
+        private const val BUCKET_MS = 1_000L
+        private const val CACHE_SIZE = 16
+        private const val MAX_WIDTH_PX = 320
+        private const val MAX_FRAME_FAILURES = 3
+        private const val HLS_SUFFIX = ".m3u8"
+    }
+
+    private val lock = Any()
+    private val executor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "PlayerFramePreview").apply { isDaemon = true }
+    }
+    private var released = false
 
     private val cache = object : LinkedHashMap<Long, Bitmap>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Bitmap>?): Boolean =
@@ -51,11 +67,43 @@ internal object PlayerFramePreview {
     private var failedSource = ""
     private var consecutiveFailures = 0
 
-    @Synchronized
-    fun frameAt(source: String, positionMs: Long, referer: String): Bitmap? {
+    suspend fun frameAt(source: String, positionMs: Long, referer: String): Bitmap? {
         if (source.isBlank() || positionMs < 0L) return null
         // HLS 清单不是可直接解码的媒体文件：retriever 只会在超时后返回 null，先拦掉省一次白等
         if (source.contains(HLS_SUFFIX, ignoreCase = true)) return null
+        return suspendCancellableCoroutine { continuation ->
+            synchronized(lock) {
+                if (released) {
+                    continuation.resume(null)
+                    return@suspendCancellableCoroutine
+                }
+                try {
+                    executor.execute {
+                        if (!continuation.isActive) return@execute
+                        val bitmap = runCatching { frameAtOnWorker(source, positionMs, referer) }.getOrNull()
+                        if (continuation.isActive) {
+                            continuation.resume(bitmap)
+                        }
+                    }
+                } catch (_: RejectedExecutionException) {
+                    continuation.resume(null)
+                }
+            }
+        }
+    }
+
+    fun release() {
+        synchronized(lock) {
+            if (released) return
+            released = true
+            runCatching {
+                executor.execute { releaseRetriever() }
+            }
+            executor.shutdown()
+        }
+    }
+
+    private fun frameAtOnWorker(source: String, positionMs: Long, referer: String): Bitmap? {
         if (source == failedSource) return null
         val bucket = positionMs / BUCKET_MS
         cache[bucket]?.let { return it }
@@ -76,8 +124,7 @@ internal object PlayerFramePreview {
         return scaled
     }
 
-    @Synchronized
-    fun release() {
+    private fun releaseRetriever() {
         runCatching { retriever?.release() }
         retriever = null
         retrieverSource = ""

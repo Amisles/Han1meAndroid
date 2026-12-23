@@ -119,7 +119,7 @@ class DownloadManager @Inject constructor(
         scope.launch { restorer.restore() }
     }
 
-    override fun startDownload(
+    override suspend fun startDownload(
         title: String,
         quality: String,
         url: String,

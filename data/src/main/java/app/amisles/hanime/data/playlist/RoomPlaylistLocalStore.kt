@@ -1,6 +1,8 @@
 package app.amisles.hanime.data.playlist
 
+import androidx.room.withTransaction
 import app.amisles.hanime.data.local.database.CloudPlaylistDao
+import app.amisles.hanime.data.local.database.FavoriteDatabase
 import app.amisles.hanime.data.local.database.PlaylistMembershipDao
 import app.amisles.hanime.data.local.database.PlaylistOutboxDao
 import app.amisles.hanime.data.local.entity.CloudPlaylistEntity
@@ -12,6 +14,7 @@ import javax.inject.Singleton
 
 @Singleton
 class RoomPlaylistLocalStore @Inject constructor(
+    private val db: FavoriteDatabase,
     private val playlistDao: CloudPlaylistDao,
     private val membershipDao: PlaylistMembershipDao,
     private val outboxDao: PlaylistOutboxDao
@@ -64,32 +67,37 @@ class RoomPlaylistLocalStore @Inject constructor(
         )
     }
 
-    override suspend fun markSynced(
-        userId: String,
-        videoId: String,
-        target: String,
-        saved: Boolean,
-        updatedAt: Long
-    ) {
-        membershipDao.markSynced(userId, videoId, target, saved, updatedAt)
-    }
-
-    override suspend fun enqueue(
+    override suspend fun saveLocalIntent(
         userId: String,
         videoId: String,
         target: String,
         desired: Boolean,
-        createdAt: Long
+        updatedAt: Long
     ) {
-        outboxDao.enqueue(
-            PlaylistOutboxEntity(
-                userId = userId,
-                videoId = videoId,
-                target = target,
-                desired = desired,
-                createdAt = createdAt
+        db.withTransaction {
+            membershipDao.upsert(
+                PlaylistMembershipEntity(
+                    userId = userId,
+                    videoId = videoId,
+                    target = target,
+                    saved = desired,
+                    updatedAt = updatedAt,
+                    dirty = true
+                )
             )
-        )
+            val updated = outboxDao.updateIntent(userId, videoId, target, desired, updatedAt)
+            if (updated == 0) {
+                outboxDao.insertIgnore(
+                    PlaylistOutboxEntity(
+                        userId = userId,
+                        videoId = videoId,
+                        target = target,
+                        desired = desired,
+                        createdAt = updatedAt
+                    )
+                )
+            }
+        }
     }
 
     override suspend fun dueEntries(userId: String, now: Long, limit: Int): List<PlaylistOutboxEntry> =
@@ -103,19 +111,24 @@ class RoomPlaylistLocalStore @Inject constructor(
             )
         }
 
-    override suspend fun complete(entryId: Long) {
-        outboxDao.removeById(entryId)
+    override suspend fun completeSynced(
+        userId: String,
+        videoId: String,
+        target: String,
+        expectedDesired: Boolean,
+        remoteSaved: Boolean,
+        updatedAt: Long
+    ): Boolean = db.withTransaction {
+        val current = outboxDao.find(userId, videoId, target) ?: return@withTransaction false
+        if (current.desired != expectedDesired) return@withTransaction false
+        membershipDao.markSynced(userId, videoId, target, remoteSaved, updatedAt)
+        outboxDao.removeById(current.id)
+        true
     }
 
-    override suspend fun postpone(entryId: Long, attempts: Int, nextAttemptAt: Long) {
-        outboxDao.postpone(entryId, attempts, nextAttemptAt)
+    override suspend fun postpone(entryId: Long, expectedDesired: Boolean, attempts: Int, nextAttemptAt: Long) {
+        outboxDao.postpone(entryId, expectedDesired, attempts, nextAttemptAt)
     }
 
     override suspend fun pendingCount(userId: String): Int = outboxDao.pendingCount(userId)
-
-    override suspend fun clear(userId: String) {
-        playlistDao.clear(userId)
-        membershipDao.clear(userId)
-        outboxDao.clear(userId)
-    }
 }

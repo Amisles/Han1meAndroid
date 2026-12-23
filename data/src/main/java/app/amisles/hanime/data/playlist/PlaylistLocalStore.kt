@@ -34,17 +34,26 @@ interface PlaylistLocalStore {
         updatedAt: Long
     )
 
-    suspend fun markSynced(userId: String, videoId: String, target: String, saved: Boolean, updatedAt: Long)
-
-    suspend fun enqueue(userId: String, videoId: String, target: String, desired: Boolean, createdAt: Long)
+    suspend fun saveLocalIntent(
+        userId: String,
+        videoId: String,
+        target: String,
+        desired: Boolean,
+        updatedAt: Long
+    )
 
     suspend fun dueEntries(userId: String, now: Long, limit: Int): List<PlaylistOutboxEntry>
 
-    suspend fun complete(entryId: Long)
+    suspend fun completeSynced(
+        userId: String,
+        videoId: String,
+        target: String,
+        expectedDesired: Boolean,
+        remoteSaved: Boolean,
+        updatedAt: Long
+    ): Boolean
 
-    suspend fun postpone(entryId: Long, attempts: Int, nextAttemptAt: Long)
+    suspend fun postpone(entryId: Long, expectedDesired: Boolean, attempts: Int, nextAttemptAt: Long)
 
     suspend fun pendingCount(userId: String): Int
-
-    suspend fun clear(userId: String)
 }

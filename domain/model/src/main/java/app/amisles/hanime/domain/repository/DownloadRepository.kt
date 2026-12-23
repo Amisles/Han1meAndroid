@@ -31,9 +31,10 @@ interface DownloadRepository {
     /**
      * 新建下载任务；同一文件已有暂停/失败的任务时复用该任务并直接续传。
      *
+     * 进程初次恢复或备份导入重载尚未完成时会先挂起等待，避免与恢复并发分配冲突 id 或重复建任务。
      * 未启动的原因用 [StartDownloadResult] 表达，界面据分支决定提示，不再比负数。
      */
-    fun startDownload(
+    suspend fun startDownload(
         title: String,
         quality: String,
         url: String,

@@ -6,9 +6,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 下载任务的权威内存存储：唯一的 id 来源、暂停序号与 UI 快照派生。
@@ -25,6 +28,10 @@ internal class DownloadTaskStore {
     val tasksById = ConcurrentHashMap<Int, DownloadTask>()
 
     private val idCounter = AtomicInteger(0)
+    private val initialRestoreDone = CompletableDeferred<Unit>()
+
+    @Volatile
+    private var importBarrier: CompletableDeferred<Unit> = completedBarrier()
 
     /** 备份导入等外部写入会占用任意 id；记录已占用的下界，新建任务的 id 一律跳过该区间。 */
     @Volatile
@@ -69,8 +76,47 @@ internal class DownloadTaskStore {
         }
     }
 
-    fun resetCounter(maxId: Int) {
-        idCounter.set(maxId)
+    suspend fun awaitInitialRestore() {
+        initialRestoreDone.await()
+    }
+
+    fun completeInitialRestore() {
+        initialRestoreDone.complete(Unit)
+    }
+
+    fun beginImportSuspend() {
+        importBarrier = CompletableDeferred()
+    }
+
+    suspend fun awaitImportBarrier() {
+        val barrier = importBarrier
+        if (!barrier.isCompleted) {
+            withTimeoutOrNull(IMPORT_BARRIER_TIMEOUT_MS) { barrier.await() }
+        }
+    }
+
+    fun endImportSuspend() {
+        importBarrier.complete(Unit)
+    }
+
+    /** 读库前已取 [before]；调用期间本地新建、删除或改动的任务以当前内存为准，不被快照回退或复活。 */
+    fun mergeReloadSnapshot(before: Map<Int, DownloadTask>, restored: List<DownloadTask>) {
+        lock.withLock {
+            val merged = restored.associateByTo(LinkedHashMap()) { it.id }
+            before.forEach { (id, oldTask) ->
+                val current = tasksById[id]
+                when {
+                    current == null -> merged.remove(id)
+                    current != oldTask -> merged[id] = current
+                }
+            }
+            tasksById.forEach { (id, current) ->
+                if (id !in before) merged[id] = current
+            }
+            tasksById.clear()
+            tasksById.putAll(merged)
+            emit()
+        }
     }
 
     fun adoptCeiling(maxId: Int) {
@@ -101,5 +147,12 @@ internal class DownloadTaskStore {
 
     fun clearPauseEpochs() {
         pauseEpochs.clear()
+    }
+
+    private fun completedBarrier(): CompletableDeferred<Unit> =
+        CompletableDeferred<Unit>().apply { complete(Unit) }
+
+    private companion object {
+        const val IMPORT_BARRIER_TIMEOUT_MS = 60_000L
     }
 }

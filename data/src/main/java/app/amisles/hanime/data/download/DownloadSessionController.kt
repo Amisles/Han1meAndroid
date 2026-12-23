@@ -32,13 +32,15 @@ internal class DownloadSessionController(
     private val scope: CoroutineScope
 ) {
 
-    fun startDownload(
+    suspend fun startDownload(
         title: String,
         quality: String,
         url: String,
         thumbnailUrl: String,
         videoId: String
     ): StartDownloadResult {
+        store.awaitImportBarrier()
+        store.awaitInitialRestore()
         val downloadUrl = url.toHttpUrlOrNull()
             ?.takeIf { it.scheme == "https" }
             ?.toString()
@@ -84,9 +86,15 @@ internal class DownloadSessionController(
                     "该文件已有下载任务，复用 taskId=${existingTask.id}: $title ($quality)"
                 )
                 when (existingTask.status) {
-                    // 暂停/失败：复用即续传，保持「点下载 = 继续」的既有语义。
-                    // 续传推导含磁盘 IO，不能在前面的锁内做，故记下来移到锁外执行。
-                    DownloadStatus.PAUSED, DownloadStatus.FAILED -> deferredResumeTask = existingTask
+                    // 暂停/失败：复用即续传，但要把本次重新解析出的时效直链写回任务与库，
+                    // 否则后续调度仍拿已过期的旧 url 反复 403。
+                    DownloadStatus.PAUSED, DownloadStatus.FAILED -> {
+                        val refreshed = existingTask.copy(url = downloadUrl)
+                        store.tasksById[refreshed.id] = refreshed
+                        store.emitReplacing(refreshed)
+                        persistence.enqueue(refreshed)
+                        deferredResumeTask = refreshed
+                    }
                     DownloadStatus.DOWNLOADING, DownloadStatus.PENDING ->
                         return StartDownloadResult.AlreadyActive
                     DownloadStatus.COMPLETED -> return StartDownloadResult.AlreadyCompleted
@@ -327,11 +335,17 @@ internal class DownloadSessionController(
     }
 
     suspend fun suspendForBackupImport() = withContext(Dispatchers.IO) {
-        val jobs = scheduler.jobsSnapshot()
-        pauseAll()
-        val remaining = scheduler.jobsSnapshot()
-        (jobs + remaining).distinct().forEach { it.join() }
-        persistence.flush()
+        store.beginImportSuspend()
+        try {
+            val jobs = scheduler.jobsSnapshot()
+            pauseAll()
+            val remaining = scheduler.jobsSnapshot()
+            (jobs + remaining).distinct().forEach { it.join() }
+            persistence.flush()
+        } catch (e: Throwable) {
+            store.endImportSuspend()
+            throw e
+        }
     }
 
     fun pauseForNetworkLoss() {

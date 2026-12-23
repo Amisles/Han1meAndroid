@@ -9,6 +9,10 @@ import app.amisles.hanime.domain.model.PlaylistSaveResult
 import app.amisles.hanime.domain.model.PlaylistTargets
 import app.amisles.hanime.domain.model.VideoSaveOptions
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -156,6 +160,92 @@ class PlaylistSyncEngineTest {
     }
 
     @Test
+    fun `failed flush does not resend before backoff expires`() = kotlinx.coroutines.runBlocking {
+        engine.rememberToken("page_token")
+        engine.setSaved("u1", "409004", "1055606", true)
+        remote.fail = true
+
+        engine.flush("u1")
+        assertEquals(1, remote.calls.size)
+
+        engine.flush("u1")
+        assertEquals(1, remote.calls.size)
+        assertEquals(1, engine.pendingCount("u1"))
+
+        now += 1_000L
+        remote.fail = false
+        assertEquals(1, engine.flush("u1"))
+        assertEquals(2, remote.calls.size)
+        assertEquals(0, engine.pendingCount("u1"))
+    }
+
+    @Test
+    fun `in-flight success does not overwrite or complete a newer opposite intent`() = kotlinx.coroutines.runBlocking {
+        engine.rememberToken("page_token")
+        engine.setSaved("u1", "409004", "1055606", true)
+        val seenBeforeSecond = mutableListOf<PlaylistMembership>()
+        remote.beforeRespond = { callIndex ->
+            if (callIndex == 1) {
+                engine.setSaved("u1", "409004", "1055606", false)
+            } else if (callIndex == 2) {
+                seenBeforeSecond += store.memberships("u1", "409004")
+            }
+        }
+
+        val sent = engine.flush("u1")
+
+        assertEquals(listOf(true, false), remote.calls.map { it.third })
+        assertEquals(1, seenBeforeSecond.size)
+        assertFalse(seenBeforeSecond.single().saved)
+        assertTrue(seenBeforeSecond.single().dirty)
+        assertEquals(0, engine.pendingCount("u1"))
+        assertEquals(1, sent)
+        val finalMembership = store.memberships("u1", "409004").single()
+        assertFalse(finalMembership.saved)
+        assertFalse(finalMembership.dirty)
+    }
+
+    @Test
+    fun `in-flight success keeps newer intent in outbox when subsequent push fails`() = kotlinx.coroutines.runBlocking {
+        engine.rememberToken("page_token")
+        engine.setSaved("u1", "409004", "1055606", true)
+        remote.beforeRespond = { callIndex ->
+            when (callIndex) {
+                1 -> engine.setSaved("u1", "409004", "1055606", false)
+                2 -> throw java.io.IOException("second push failed")
+            }
+        }
+
+        engine.flush("u1")
+
+        assertEquals(1, engine.pendingCount("u1"))
+        assertFalse(store.outbox.first().entry.desired)
+        val membership = store.memberships("u1", "409004").single()
+        assertFalse(membership.saved)
+        assertTrue(membership.dirty)
+    }
+
+    @Test
+    fun `concurrent flushes are serialized without duplicate remote sends`() = kotlinx.coroutines.runBlocking {
+        engine.rememberToken("page_token")
+        engine.setSaved("u1", "409004", "1055606", true)
+        engine.setSaved("u1", "409004", PlaylistTargets.WATCH_LATER, false)
+        engine.setSaved("u1", "409004", "1055655", true)
+        remote.delayMs = 20
+
+        val totals = coroutineScope {
+            (1..4).map {
+                async(Dispatchers.Default) { engine.flush("u1") }
+            }.awaitAll().sum()
+        }
+
+        assertEquals(3, remote.calls.size)
+        assertEquals(3, totals)
+        assertEquals(1, remote.maxConcurrentCalls)
+        assertEquals(0, engine.pendingCount("u1"))
+    }
+
+    @Test
     fun `createAndSave registers the new playlist and marks the video saved`() = kotlinx.coroutines.runBlocking {
         engine.cacheOptions("u1", options)
 
@@ -200,22 +290,31 @@ class PlaylistSyncEngineTest {
 
     private class FakeStore : PlaylistLocalStore {
 
-        data class Row(val entry: PlaylistOutboxEntry, val userId: String)
+        data class Row(
+            val entry: PlaylistOutboxEntry,
+            val userId: String,
+            val createdAt: Long,
+            val nextAttemptAt: Long = 0L
+        )
 
         private val playlists = mutableMapOf<Pair<String, String>, CloudPlaylist>()
         private val memberships = mutableMapOf<Triple<String, String, String>, PlaylistMembership>()
         val outbox = mutableListOf<Row>()
         private var nextId = 1L
 
-        override suspend fun cachedPlaylists(userId: String): List<CloudPlaylist> =
+        override suspend fun cachedPlaylists(userId: String): List<CloudPlaylist> = synchronized(this) {
             playlists.filterKeys { it.first == userId }.values.toList()
-
-        override suspend fun upsertPlaylists(userId: String, playlists: List<CloudPlaylist>, updatedAt: Long) {
-            playlists.forEach { this.playlists[userId to it.remoteId] = it }
         }
 
-        override suspend fun memberships(userId: String, videoId: String): List<PlaylistMembership> =
+        override suspend fun upsertPlaylists(userId: String, playlists: List<CloudPlaylist>, updatedAt: Long) {
+            synchronized(this) {
+                playlists.forEach { this.playlists[userId to it.remoteId] = it }
+            }
+        }
+
+        override suspend fun memberships(userId: String, videoId: String): List<PlaylistMembership> = synchronized(this) {
             memberships.filterKeys { it.first == userId && it.second == videoId }.values.toList()
+        }
 
         override suspend fun putMembership(
             userId: String,
@@ -225,55 +324,80 @@ class PlaylistSyncEngineTest {
             dirty: Boolean,
             updatedAt: Long
         ) {
-            memberships[Triple(userId, videoId, target)] = PlaylistMembership(videoId, target, saved, dirty)
+            synchronized(this) {
+                memberships[Triple(userId, videoId, target)] = PlaylistMembership(videoId, target, saved, dirty)
+            }
         }
 
-        override suspend fun markSynced(
-            userId: String,
-            videoId: String,
-            target: String,
-            saved: Boolean,
-            updatedAt: Long
-        ) {
-            val key = Triple(userId, videoId, target)
-            memberships[key]?.let { memberships[key] = it.copy(saved = saved, dirty = false) }
-        }
-
-        override suspend fun enqueue(
+        override suspend fun saveLocalIntent(
             userId: String,
             videoId: String,
             target: String,
             desired: Boolean,
-            createdAt: Long
+            updatedAt: Long
         ) {
-            val index = outbox.indexOfFirst {
-                it.userId == userId && it.entry.videoId == videoId && it.entry.target == target
+            synchronized(this) {
+                memberships[Triple(userId, videoId, target)] = PlaylistMembership(videoId, target, desired, true)
+                val index = outbox.indexOfFirst {
+                    it.userId == userId && it.entry.videoId == videoId && it.entry.target == target
+                }
+                if (index >= 0) {
+                    val row = outbox[index]
+                    outbox[index] = row.copy(
+                        entry = row.entry.copy(desired = desired, attempts = 0),
+                        createdAt = updatedAt,
+                        nextAttemptAt = 0L
+                    )
+                } else {
+                    outbox += Row(
+                        PlaylistOutboxEntry(nextId++, videoId, target, desired, 0),
+                        userId,
+                        createdAt = updatedAt
+                    )
+                }
             }
-            if (index >= 0) {
-                outbox[index] = outbox[index].copy(entry = outbox[index].entry.copy(desired = desired, attempts = 0))
-                return
-            }
-            outbox += Row(PlaylistOutboxEntry(nextId++, videoId, target, desired, 0), userId)
         }
 
         override suspend fun dueEntries(userId: String, now: Long, limit: Int): List<PlaylistOutboxEntry> =
-            outbox.filter { it.userId == userId }.map { it.entry }.take(limit)
+            synchronized(this) {
+                outbox.filter { it.userId == userId && it.nextAttemptAt <= now }
+                    .sortedBy { it.createdAt }
+                    .take(limit)
+                    .map { it.entry }
+            }
 
-        override suspend fun complete(entryId: Long) {
-            outbox.removeAll { it.entry.id == entryId }
+        override suspend fun completeSynced(
+            userId: String,
+            videoId: String,
+            target: String,
+            expectedDesired: Boolean,
+            remoteSaved: Boolean,
+            updatedAt: Long
+        ): Boolean = synchronized(this) {
+            val row = outbox.firstOrNull {
+                it.userId == userId && it.entry.videoId == videoId && it.entry.target == target
+            } ?: return@synchronized false
+            if (row.entry.desired != expectedDesired) return@synchronized false
+            val key = Triple(userId, videoId, target)
+            memberships[key]?.let { memberships[key] = it.copy(saved = remoteSaved, dirty = false) }
+            outbox.removeAll { it.entry.id == row.entry.id }
+            true
         }
 
-        override suspend fun postpone(entryId: Long, attempts: Int, nextAttemptAt: Long) {
-            val index = outbox.indexOfFirst { it.entry.id == entryId }
-            if (index >= 0) outbox[index] = outbox[index].copy(entry = outbox[index].entry.copy(attempts = attempts))
+        override suspend fun postpone(entryId: Long, expectedDesired: Boolean, attempts: Int, nextAttemptAt: Long) {
+            synchronized(this) {
+                val index = outbox.indexOfFirst { it.entry.id == entryId && it.entry.desired == expectedDesired }
+                if (index >= 0) {
+                    outbox[index] = outbox[index].copy(
+                        entry = outbox[index].entry.copy(attempts = attempts),
+                        nextAttemptAt = nextAttemptAt
+                    )
+                }
+            }
         }
 
-        override suspend fun pendingCount(userId: String): Int = outbox.count { it.userId == userId }
-
-        override suspend fun clear(userId: String) {
-            playlists.keys.removeAll { it.first == userId }
-            memberships.keys.removeAll { it.first == userId }
-            outbox.removeAll { it.userId == userId }
+        override suspend fun pendingCount(userId: String): Int = synchronized(this) {
+            outbox.count { it.userId == userId }
         }
     }
 
@@ -289,11 +413,15 @@ class PlaylistSyncEngineTest {
 
     private class FakeRemote : PlaylistRemote {
 
-        val calls = mutableListOf<Triple<String, String, Boolean>>()
-        var fail = false
-        var token = "server_token"
-        var pageToken: String = ""
-        var lastToken: String = ""
+        val calls = java.util.Collections.synchronizedList(mutableListOf<Triple<String, String, Boolean>>())
+        @Volatile var fail = false
+        @Volatile var token = "server_token"
+        @Volatile var pageToken: String = ""
+        @Volatile var lastToken: String = ""
+        @Volatile var delayMs: Long = 0L
+        var beforeRespond: (suspend (Int) -> Unit)? = null
+        private val activeCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        @Volatile var maxConcurrentCalls: Int = 0
 
         override suspend fun setSaved(
             videoId: String,
@@ -301,10 +429,21 @@ class PlaylistSyncEngineTest {
             saved: Boolean,
             csrfToken: String
         ): PlaylistSaveResult {
-            lastToken = csrfToken
-            calls += Triple(videoId, target, saved)
-            if (fail) throw IOException("save failed")
-            return PlaylistSaveResult(saved = saved, csrfToken = token)
+            val currentActive = activeCalls.incrementAndGet()
+            if (currentActive > maxConcurrentCalls) maxConcurrentCalls = currentActive
+            try {
+                lastToken = csrfToken
+                val callIndex = synchronized(calls) {
+                    calls += Triple(videoId, target, saved)
+                    calls.size
+                }
+                if (delayMs > 0) kotlinx.coroutines.delay(delayMs)
+                beforeRespond?.invoke(callIndex)
+                if (fail) throw IOException("save failed")
+                return PlaylistSaveResult(saved = saved, csrfToken = token)
+            } finally {
+                activeCalls.decrementAndGet()
+            }
         }
 
         override suspend fun createPlaylist(

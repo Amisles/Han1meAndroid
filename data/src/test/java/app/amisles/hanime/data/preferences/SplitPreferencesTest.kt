@@ -108,6 +108,108 @@ class SplitPreferencesTest {
         assertTrue(secureStore.values.isEmpty())
         assertTrue(hot.values.isEmpty())
     }
+
+    @Test
+    fun `mixed commit does not persist hot half when secure write cannot persist`() {
+        val committed = prefs.edit()
+            .putBoolean("app_lock_enabled", true)
+            .putString("login_cookie", "laravel=x")
+            .commit()
+
+        assertFalse(committed)
+        assertFalse(hot.values.containsKey("app_lock_enabled"))
+    }
+
+    @Test
+    fun `commit before store opens waits until queued write is persisted`() {
+        val secureTarget = FakePrefs()
+        session.onDemandOpen = {
+            Thread {
+                Thread.sleep(50)
+                session.attach(secureTarget)
+            }.start()
+        }
+
+        val committed = prefs.edit().putString("login_cookie", "laravel=new").commit()
+
+        assertTrue(committed)
+        assertEquals("laravel=new", secureTarget.values["login_cookie"])
+    }
+
+    @Test
+    fun `newer commit submitted during attach cannot be overwritten by queued replay`() {
+        val enteredCommit = java.util.concurrent.CountDownLatch(1)
+        val releaseCommit = java.util.concurrent.CountDownLatch(1)
+        val gatedTarget = GatedPrefs(secureStore, enteredCommit, releaseCommit)
+        prefs.edit().putString("login_cookie", "laravel=old").commit()
+
+        val attaching = Thread { session.attach(gatedTarget) }
+        attaching.start()
+        assertTrue(enteredCommit.await(1, java.util.concurrent.TimeUnit.SECONDS))
+
+        val newerDone = java.util.concurrent.CountDownLatch(1)
+        val newer = Thread {
+            prefs.edit().putString("login_cookie", "laravel=new").commit()
+            newerDone.countDown()
+        }
+        newer.start()
+
+        assertFalse(newerDone.await(150, java.util.concurrent.TimeUnit.MILLISECONDS))
+        releaseCommit.countDown()
+        attaching.join(2_000)
+        newer.join(2_000)
+
+        assertEquals("laravel=new", secureStore.values["login_cookie"])
+    }
+
+    @Test
+    fun `failed commit of put is withdrawn and not replayed after retry attaches`() {
+        session.onDemandOpen = {}
+        session.attach(null)
+
+        assertFalse(prefs.edit().putString("login_cookie", "laravel=retry").commit())
+        assertTrue(session.hasFailed())
+
+        session.attach(secureStore)
+
+        assertTrue(session.isReady())
+        assertFalse(session.hasFailed())
+        assertFalse(secureStore.values.containsKey("login_cookie"))
+    }
+
+    @Test
+    fun `failed commit of removal stays queued and clears stale cookie on retry attach`() {
+        secureStore.values["login_cookie"] = "laravel=stale"
+        session.onDemandOpen = {}
+        session.attach(null)
+
+        assertFalse(prefs.edit().remove("login_cookie").commit())
+
+        session.attach(secureStore)
+
+        assertFalse(secureStore.values.containsKey("login_cookie"))
+    }
+}
+
+private class GatedPrefs(
+    private val delegate: FakePrefs,
+    private val enteredCommit: java.util.concurrent.CountDownLatch,
+    private val releaseCommit: java.util.concurrent.CountDownLatch
+) : SharedPreferences by delegate {
+    private val firstCommit = java.util.concurrent.atomic.AtomicBoolean(true)
+
+    override fun edit(): SharedPreferences.Editor {
+        val inner = delegate.edit()
+        return object : SharedPreferences.Editor by inner {
+            override fun commit(): Boolean {
+                if (firstCommit.getAndSet(false)) {
+                    enteredCommit.countDown()
+                    releaseCommit.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                }
+                return inner.commit()
+            }
+        }
+    }
 }
 
 private class FakePrefs : SharedPreferences {

@@ -47,6 +47,7 @@ internal class DownloadMigrationArchive(
     }
 
     suspend fun import(bytes: ByteArray): Int = withContext(Dispatchers.IO) {
+        store.awaitInitialRestore()
         val dir = downloadDir()
         val entries = LinkedHashMap<String, ByteArray>()
         var totalBytes = 0L

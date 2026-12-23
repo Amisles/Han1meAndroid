@@ -24,8 +24,11 @@ internal class ChunkedInefficientException(message: String) : IOException(messag
 // 存储空间不足：不可重试（重试只会空转），需直接失败并给出明确原因
 internal class NotEnoughSpaceException(message: String) : IOException(message)
 
+internal class HttpStatusException(val code: Int) : IOException("HTTP $code")
+
 internal fun classifyError(e: Throwable): DownloadErrorCode = when (e) {
     is NotEnoughSpaceException -> DownloadErrorCode.STORAGE_FULL
+    is HttpStatusException -> classifyHttpError(e.code)
     is SocketTimeoutException -> DownloadErrorCode.NETWORK_TIMEOUT
     is UnknownHostException -> DownloadErrorCode.NETWORK_DNS
     is SSLException -> DownloadErrorCode.NETWORK_TLS

@@ -2,21 +2,26 @@ package app.amisles.hanime.data.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import app.amisles.hanime.core.common.util.AppLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
+import javax.crypto.AEADBadTagException
+import javax.crypto.BadPaddingException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * 偏好文件的唯一入口：热存储（普通 SharedPreferences）、会话存储（加密）与一次性迁移。
@@ -32,9 +37,10 @@ class PreferenceStorage @Inject constructor(
     private val appContext = context.applicationContext ?: context
     private val preferencesScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val secureSession = SecureSession()
-    private val sessionReadyListeners = CopyOnWriteArrayList<() -> Unit>()
+    private val sessionReadyLock = Any()
+    private val sessionReadyListeners = mutableListOf<() -> Unit>()
+    private val openMutex = Mutex()
 
-    @Volatile
     private var sessionReadyNotified = false
 
     private val _sessionReady = MutableStateFlow(false)
@@ -109,33 +115,55 @@ class PreferenceStorage @Inject constructor(
 
     /** 会话存储就绪（或确认失败）后回调一次；已就绪时立即执行。 */
     fun onSessionReady(listener: () -> Unit) {
-        if (secureSession.isReady() || secureSession.hasFailed()) {
-            listener()
-            return
+        val invokeNow = synchronized(sessionReadyLock) {
+            if (sessionReadyNotified || secureSession.isReady() || secureSession.hasFailed()) {
+                true
+            } else {
+                sessionReadyListeners.add(listener)
+                false
+            }
         }
-        sessionReadyListeners.add(listener)
+        if (invokeNow) runCatching { listener() }
     }
 
     private fun notifySessionReady() {
-        if (sessionReadyNotified) return
-        sessionReadyNotified = true
-        _sessionReady.value = true
-        val listeners = sessionReadyListeners.toList()
-        sessionReadyListeners.clear()
+        val listeners = synchronized(sessionReadyLock) {
+            if (sessionReadyNotified) return
+            sessionReadyNotified = true
+            _sessionReady.value = true
+            val copy = sessionReadyListeners.toList()
+            sessionReadyListeners.clear()
+            copy
+        }
         listeners.forEach { runCatching { it() } }
     }
 
-    @Synchronized
-    private fun openSecureStore() {
-        if (secureSession.isReady()) {
+    private suspend fun openSecureStore() {
+        openMutex.withLock {
+            if (secureSession.isReady()) {
+                secureSession.finishOpening()
+                notifySessionReady()
+                return@withLock
+            }
+            try {
+                val opened = openSecureWithRetry()
+                secureSession.attach(opened)
+            } finally {
+                // 失败也要让会话层停止等待，避免界面一直停留在「加载中」
+                secureSession.finishOpening()
+            }
             notifySessionReady()
-            return
         }
-        val opened = runCatching { openSecure() }.getOrNull()
-        secureSession.attach(opened)
-        if (opened != null) notifySessionReady() else if (secureSession.hasFailed()) {
-            // 失败也要让会话层停止等待，避免界面一直停留在「加载中」
-            notifySessionReady()
+    }
+
+    private suspend fun openSecureWithRetry(): SharedPreferences? {
+        var attempt = 0
+        while (true) {
+            val opened = runCatching { openSecure() }.getOrNull()
+            if (opened != null) return opened
+            val delayMs = OPEN_RETRY_DELAYS_MS.getOrNull(attempt) ?: return null
+            attempt++
+            delay(delayMs)
         }
     }
 
@@ -157,26 +185,34 @@ class PreferenceStorage @Inject constructor(
             }
             return
         }
-        val secure = runCatching { openSecure() }.getOrNull()
-        if (secure == null) {
-            secureSession.attach(null)
+        val secure = runCatching { openSecure() }.getOrNull() ?: return
+        secureSession.attach(secure)
+        val all = runCatching { secure.all }.getOrElse { e ->
+            AppLogger.logError("Preferences", "读取加密偏好失败，取消本次热键迁移: ${e.message}", e)
             return
         }
-        secureSession.attach(secure)
-        val carried = runCatching { secure.all }.getOrDefault(emptyMap())
-            .filterKeys {
-                it !in PreferenceKeys.SECURE_KEYS && it != PreferenceKeys.MIGRATED_TO_ENCRYPTED
+        val carried = all.filterKeys {
+            it !in PreferenceKeys.SECURE_KEYS && it != PreferenceKeys.MIGRATED_TO_ENCRYPTED
+        }
+        if (carried.isNotEmpty()) {
+            val hotCommitted = runCatching {
+                val hotEditor = hot.edit()
+                carried.forEach { (key, value) -> putValue(hotEditor, key, value) }
+                hotEditor.commit()
+            }.onFailure { e ->
+                AppLogger.logError("Preferences", "偏好分层迁移失败: ${e.message}", e)
+            }.getOrDefault(false)
+            if (!hotCommitted) return
+        }
+        runCatching { hot.edit().putBoolean(PreferenceKeys.HOT_SPLIT_DONE, true).commit() }
+        if (carried.isNotEmpty()) {
+            runCatching {
+                val secureEditor = secure.edit()
+                carried.keys.forEach { secureEditor.remove(it) }
+                secureEditor.commit()
+            }.onFailure { e ->
+                AppLogger.logError("Preferences", "加密侧旧热键清理失败: ${e.message}", e)
             }
-        runCatching {
-            val hotEditor = hot.edit()
-            carried.forEach { (key, value) -> putValue(hotEditor, key, value) }
-            hotEditor.putBoolean(PreferenceKeys.HOT_SPLIT_DONE, true)
-            hotEditor.commit()
-            val secureEditor = secure.edit()
-            carried.keys.forEach { secureEditor.remove(it) }
-            secureEditor.commit()
-        }.onFailure { e ->
-            AppLogger.logError("Preferences", "偏好分层迁移失败: ${e.message}", e)
         }
     }
 
@@ -194,8 +230,8 @@ class PreferenceStorage @Inject constructor(
     /**
      * 打开会话凭据所在的加密存储。
      *
-     * 首次从明文旧文件迁移：读取旧值 → 删除旧文件 → 写入加密文件，避免明文会话残留。
-     * 换机恢复后旧密文无法解密时清空重建，而不是把加密文件当明文读写。
+     * 首次从明文旧文件迁移：先备份内存快照，再删除旧明文文件并重建加密文件写入；任一步失败回滚明文，
+     * 避免删除后重建失败导致明文凭据丢失。换机恢复后旧密文无法解密时清空重建，而不是把加密文件当明文读写。
      *
      * 局部抑制 DEPRECATION：EncryptedSharedPreferences 与 MasterKey 在
      * security-crypto 1.1.0 被标记弃用，但 AndroidX 没有给出替代 API。
@@ -208,47 +244,15 @@ class PreferenceStorage @Inject constructor(
                 .build()
         }.getOrNull() ?: return null
 
-        val encrypted = createEncrypted(masterKey)
-        val legacyFile = sessionFile()
+        val encryptedResult = createEncrypted(masterKey)
+        val encrypted = encryptedResult.getOrNull()
         val alreadyMigrated = runCatching {
             encrypted?.getBoolean(PreferenceKeys.MIGRATED_TO_ENCRYPTED, false) == true
         }.getOrDefault(false)
         if (encrypted != null && !alreadyMigrated &&
-            legacyFile.exists() && isLegacyPlaintextPrefs()
+            sessionFile().exists() && isLegacyPlaintextPrefs()
         ) {
-            val legacy = appContext.getSharedPreferences(PreferenceKeys.SECURE_NAME, Context.MODE_PRIVATE)
-            val alreadyLogin = legacy.getBoolean(PreferenceKeys.ALREADY_LOGIN, false)
-            val loginCookie = legacy.getString(PreferenceKeys.LOGIN_COOKIE, "").orEmpty()
-            val cfCookie = legacy.getString(PreferenceKeys.CF_COOKIE, "").orEmpty()
-            val savedUserId = legacy.getString(PreferenceKeys.SAVED_USER_ID, "").orEmpty()
-            val savedUserName = legacy.getString(PreferenceKeys.SAVED_USER_NAME, "").orEmpty()
-            val maxConcurrent = legacy.getInt(PreferenceKeys.MAX_DOWNLOAD_CONCURRENT, 3)
-            val baseUrl = legacy.getString(PreferenceKeys.BASE_URL, "").orEmpty()
-            val appLang = legacy.getString(PreferenceKeys.APP_LANGUAGE, "").orEmpty()
-            val themeMode = legacy.getString(PreferenceKeys.THEME_MODE, "").orEmpty()
-            appContext.deleteSharedPreferences(PreferenceKeys.SECURE_NAME)
-            // 删除明文文件后需要重建：旧实例仍指向已删除的文件，复用会读到空数据
-            val enc = createEncrypted(masterKey) ?: return null
-            val editor = enc.edit()
-            editor.putBoolean(PreferenceKeys.ALREADY_LOGIN, alreadyLogin)
-            editor.putString(PreferenceKeys.LOGIN_COOKIE, loginCookie)
-            editor.putString(
-                PreferenceKeys.LOGIN_COOKIE_DOMAIN,
-                runCatching { android.net.Uri.parse(baseUrl).host?.lowercase() }.getOrNull() ?: ""
-            )
-            editor.putString(PreferenceKeys.CF_COOKIE, cfCookie)
-            editor.putString(PreferenceKeys.SAVED_USER_ID, savedUserId)
-            editor.putString(PreferenceKeys.SAVED_USER_NAME, savedUserName)
-            editor.putInt(PreferenceKeys.MAX_DOWNLOAD_CONCURRENT, maxConcurrent)
-            editor.putString(PreferenceKeys.BASE_URL, baseUrl)
-            editor.putString(PreferenceKeys.APP_LANGUAGE, appLang)
-            editor.putString(PreferenceKeys.THEME_MODE, themeMode)
-            editor.commit()
-            AppLogger.log("Preferences", "已将明文偏好迁移至 EncryptedSharedPreferences")
-            val mark = enc.edit()
-            mark.putBoolean(PreferenceKeys.MIGRATED_TO_ENCRYPTED, true)
-            mark.commit()
-            return enc
+            return migrateLegacyPlaintext(masterKey)
         }
 
         encrypted?.let { enc ->
@@ -262,31 +266,82 @@ class PreferenceStorage @Inject constructor(
             return enc
         }
 
-        // 创建失败有两种截然不同的原因，必须区分：
-        // 1) 换机恢复后 Keystore 主密钥不匹配 —— 旧密文确实读不出来，清空重建是正确恢复；
-        // 2) 传入的 Context 尚不可用 —— 数据本身完好，清空重建会抹掉用户的全部配置。
-        val prefsAccessible = runCatching {
-            appContext.getSharedPreferences(PreferenceKeys.SECURE_NAME, Context.MODE_PRIVATE)
-            true
-        }.getOrDefault(false)
-        if (!prefsAccessible) {
+        // 只有主密钥认证失败或密钥永久失效才说明旧密文在数学上不可恢复；Keystore 服务暂不可用、
+        // IO 异常等临时错误必须保留原文件，否则一次抖动就会抹掉全部登录态与 PIN 哈希。
+        val failure = encryptedResult.exceptionOrNull()
+        if (!hasPermanentKeyFailure(failure)) {
             AppLogger.logError(
                 "Preferences",
-                "加密存储创建失败且无法访问偏好文件（多为 Context 尚未就绪），为避免丢失配置，本次不清空重建"
+                "加密存储创建失败（暂保留原文件并稍后重试）: ${failure?.javaClass?.simpleName}: ${failure?.message}",
+                failure
             )
             return null
         }
 
         AppLogger.logError(
             "Preferences",
-            "加密存储创建失败（常见于换机恢复后 Keystore 主密钥不匹配），清空旧偏好后重建，需重新登录"
+            "加密存储密钥永久不可用（如换机后密钥不匹配），清空无法解密的旧文件后重建，需重新登录",
+            failure
         )
         appContext.deleteSharedPreferences(PreferenceKeys.SECURE_NAME)
-        return createEncrypted(masterKey)
+        return createEncrypted(masterKey).getOrNull()
+    }
+
+    private fun migrateLegacyPlaintext(masterKey: MasterKey): SharedPreferences? {
+        val plainPrefs = appContext.getSharedPreferences(PreferenceKeys.SECURE_NAME, Context.MODE_PRIVATE)
+        val legacySnapshot = plainPrefs.all.filterKeys { it !in ENCRYPTED_KEYSET_KEYS }
+        appContext.deleteSharedPreferences(PreferenceKeys.SECURE_NAME)
+        val enc = createEncrypted(masterKey).getOrNull()
+        val committed = enc != null && runCatching {
+            val editor = enc.edit()
+            legacySnapshot.forEach { (key, value) -> putValue(editor, key, value) }
+            if (!legacySnapshot.containsKey(PreferenceKeys.LOGIN_COOKIE_DOMAIN)) {
+                val baseUrl = legacySnapshot[PreferenceKeys.BASE_URL] as? String
+                val domain = runCatching { android.net.Uri.parse(baseUrl).host?.lowercase() }.getOrNull()
+                if (!domain.isNullOrBlank()) editor.putString(PreferenceKeys.LOGIN_COOKIE_DOMAIN, domain)
+            }
+            editor.putBoolean(PreferenceKeys.MIGRATED_TO_ENCRYPTED, true)
+            editor.commit()
+        }.getOrDefault(false)
+
+        if (committed && enc != null) {
+            AppLogger.log("Preferences", "已将明文偏好迁移至 EncryptedSharedPreferences")
+            return enc
+        }
+
+        AppLogger.logError("Preferences", "明文偏好迁移加密存储失败，正在回滚明文数据")
+        val rolledBack = runCatching {
+            val current = appContext.getSharedPreferences(PreferenceKeys.SECURE_NAME, Context.MODE_PRIVATE)
+            val rollback = current.edit()
+            rollback.clear()
+            legacySnapshot.forEach { (key, value) -> putValue(rollback, key, value) }
+            rollback.commit()
+        }.getOrDefault(false)
+        if (!rolledBack) {
+            AppLogger.logError("Preferences", "明文偏好回滚写入失败，请检查设备存储空间")
+        }
+        return null
+    }
+
+    private fun hasPermanentKeyFailure(error: Throwable?): Boolean {
+        var current = error
+        var depth = 0
+        while (current != null && depth < MAX_CAUSE_DEPTH) {
+            if (current is KeyPermanentlyInvalidatedException ||
+                current is AEADBadTagException ||
+                current is BadPaddingException
+            ) {
+                return true
+            }
+            val next = current.cause
+            current = if (next === current) null else next
+            depth++
+        }
+        return false
     }
 
     @Suppress("DEPRECATION")
-    private fun createEncrypted(masterKey: MasterKey): SharedPreferences? = runCatching {
+    private fun createEncrypted(masterKey: MasterKey): Result<SharedPreferences> = runCatching {
         EncryptedSharedPreferences.create(
             appContext,
             PreferenceKeys.SECURE_NAME,
@@ -294,7 +349,7 @@ class PreferenceStorage @Inject constructor(
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
-    }.getOrNull()
+    }
 
     private fun isLegacyPlaintextPrefs(): Boolean {
         val legacy = appContext.getSharedPreferences(PreferenceKeys.SECURE_NAME, Context.MODE_PRIVATE)
@@ -302,5 +357,14 @@ class PreferenceStorage @Inject constructor(
             legacy.contains(PreferenceKeys.THEME_MODE) ||
             legacy.contains(PreferenceKeys.ALREADY_LOGIN) ||
             legacy.contains(PreferenceKeys.BASE_URL)
+    }
+
+    companion object {
+        private val OPEN_RETRY_DELAYS_MS = listOf(500L, 1_500L)
+        private const val MAX_CAUSE_DEPTH = 16
+        private val ENCRYPTED_KEYSET_KEYS = setOf(
+            "__androidx_security_crypto_encrypted_prefs_key_keyset__",
+            "__androidx_security_crypto_encrypted_prefs_value_keyset__"
+        )
     }
 }

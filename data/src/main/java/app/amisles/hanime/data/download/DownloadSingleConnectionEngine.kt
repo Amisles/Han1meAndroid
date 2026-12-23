@@ -2,7 +2,6 @@ package app.amisles.hanime.data.download
 
 import app.amisles.hanime.core.common.util.AppLogger
 import app.amisles.hanime.domain.remote.VideoAntiHotlink
-import app.amisles.hanime.domain.model.DownloadStatus
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -112,13 +111,12 @@ internal suspend fun DownloadTransferHost.downloadFileSingleInternal(taskId: Int
         } catch (e: SourceChangedException) {
             // 源文件已变：不重试，交给上层丢弃旧进度后整份重下
             throw e
+        } catch (e: HttpStatusException) {
+            throw e
         } catch (e: IOException) {
             if (currentCoroutineContext()[Job]?.isActive != true || isTaskCancelled(taskId)) throw e
             attempt++
-            if (attempt >= MAX_CHUNK_ATTEMPTS) {
-                updateTask(taskId) { it.copy(status = DownloadStatus.FAILED, errorMessage = classifyError(e).name) }
-                return
-            }
+            if (attempt >= MAX_CHUNK_ATTEMPTS) throw e
             AppLogger.log("DownloadManager", "单连接下载中断，1s 后重试($attempt): ${e.message}")
             delay(1000)
             // append 写入下 file.length() 即已落盘字节数，直接从该处接续
@@ -145,14 +143,7 @@ private suspend fun DownloadTransferHost.downloadSingleConnectionAttempt(taskId:
     val call = client.newCall(requestBuilder.build())
     trackCall(taskId, call)
     call.execute().use { resp ->
-        if (resumeBytes > 0 && resp.code != 206 && !resp.isSuccessful) {
-            updateTask(taskId) { it.copy(status = DownloadStatus.FAILED, errorMessage = classifyHttpError(resp.code).name) }
-            return
-        }
-        if (resumeBytes == 0L && !resp.isSuccessful) {
-            updateTask(taskId) { it.copy(status = DownloadStatus.FAILED, errorMessage = classifyHttpError(resp.code).name) }
-            return
-        }
+        if (!resp.isSuccessful) throw HttpStatusException(resp.code)
 
         val body = resp.body
         val bodyLength = body.contentLength()

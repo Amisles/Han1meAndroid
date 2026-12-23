@@ -46,55 +46,77 @@ internal class DownloadRestorer(
             // 不校验会让「已完成」条目点播放黑屏，且 isVideoDownloaded 会禁止重新下载。
             val verifiedTasks = restoredTasks.map { task -> verifyCompleted(task) }
             store.lock.withLock {
-                store.tasksById.clear()
-                verifiedTasks.forEach { store.tasksById[it.id] = it }
+                verifiedTasks.forEach { store.tasksById.putIfAbsent(it.id, it) }
                 store.emit()
             }
             // 同步落库：getCompletedDownloadCount() 等接口按库统计，不回写会与内存态长期不一致
-            verifiedTasks.zip(restoredTasks)
-                .filter { (verified, original) -> verified.status != original.status }
-                .forEach { (verified, _) -> persistence.enqueue(verified) }
+            persistVerifiedCorrections(verifiedTasks, restoredTasks)
             val maxId = dao.getMaxId() ?: 0
-            store.resetCounter(maxId)
+            store.adoptCeiling(maxId)
             maintenance.adoptOrphans()
             AppLogger.log(
                 "DownloadManager",
                 "Restored ${restoredTasks.size} tasks from DB, taskIdCounter=$maxId"
             )
-            entities.filter { it.status == DownloadStatus.DOWNLOADING.name }
+            val interruptedIds = entities
+                .filter { it.status == DownloadStatus.DOWNLOADING.name }
                 .map { it.id }
-                .forEach { session.resumeInternal(it) }
+            interruptedIds.forEach { id ->
+                val stillAutoRestorable = store.lock.withLock {
+                    val current = store.tasksById[id]
+                    current != null &&
+                        current.status == DownloadStatus.PAUSED &&
+                        store.pauseEpochOf(id) == 0L
+                }
+                if (stillAutoRestorable) session.resumeInternal(id)
+            }
             // 避免进程重启后这些任务永久挂起、只能手动恢复。
             scheduler.startNextPendingTask()
         } catch (e: SQLiteException) {
             AppLogger.logError("DownloadManager", "Failed to restore tasks: ${e.message}", e)
+        } finally {
+            store.completeInitialRestore()
         }
     }
 
     suspend fun reload() = withContext(Dispatchers.IO) {
-        val restored = dao.getAllDownloadsOnce().map { entity ->
-            val status = when (entity.status) {
-                DownloadStatus.DOWNLOADING.name, DownloadStatus.PENDING.name -> DownloadStatus.PAUSED
-                else -> runCatching { DownloadStatus.valueOf(entity.status) }
-                    .getOrDefault(DownloadStatus.FAILED)
+        try {
+            val before = store.lock.withLock { store.tasksById.toMap() }
+            val originals = dao.getAllDownloadsOnce().map { entity ->
+                val status = when (entity.status) {
+                    DownloadStatus.DOWNLOADING.name, DownloadStatus.PENDING.name -> DownloadStatus.PAUSED
+                    else -> runCatching { DownloadStatus.valueOf(entity.status) }
+                        .getOrDefault(DownloadStatus.FAILED)
+                }
+                toTask(entity, status)
             }
-            verifyCompleted(toTask(entity, status))
+            val restored = originals.map { verifyCompleted(it) }
+            val maxId = dao.getMaxId() ?: 0
+            store.mergeReloadSnapshot(before, restored)
+            store.lock.withLock {
+                store.adoptCeiling(maxId)
+                gate.clearAutoPaused()
+                store.clearPauseEpochs()
+                updater.clearTransient()
+            }
+            persistVerifiedCorrections(restored, originals)
+            AppLogger.log(
+                "DownloadManager",
+                "已从数据库重建下载任务: " + restored.size + ", taskIdCounter=" + maxId
+            )
+        } finally {
+            store.endImportSuspend()
         }
-        val maxId = dao.getMaxId() ?: 0
+    }
+
+    private fun persistVerifiedCorrections(verified: List<DownloadTask>, originals: List<DownloadTask>) {
         store.lock.withLock {
-            store.tasksById.clear()
-            restored.forEach { store.tasksById[it.id] = it }
-            store.resetCounter(maxId)
-            gate.clearAutoPaused()
-            store.clearPauseEpochs()
-            updater.clearTransient()
-            store.emit()
+            verified.zip(originals)
+                .filter { (after, before) -> after.status != before.status }
+                .forEach { (after, _) ->
+                    if (store.tasksById[after.id] == after) persistence.enqueueIfNotDeleted(after)
+                }
         }
-        restored.forEach { persistence.enqueue(it) }
-        AppLogger.log(
-            "DownloadManager",
-            "已从数据库重建下载任务: " + restored.size + ", taskIdCounter=" + maxId
-        )
     }
 
     private fun toTask(entity: DownloadEntity, status: DownloadStatus): DownloadTask = DownloadTask(

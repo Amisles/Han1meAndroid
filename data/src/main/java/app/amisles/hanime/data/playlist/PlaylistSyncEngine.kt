@@ -6,6 +6,8 @@ import app.amisles.hanime.domain.result.AppException
 import app.amisles.hanime.domain.result.DomainError
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 fun interface PlaylistClock {
     fun now(): Long
@@ -18,6 +20,8 @@ class PlaylistSyncEngine @Inject constructor(
     private val clock: PlaylistClock,
     private val tokens: PlaylistTokenStore
 ) {
+
+    private val flushMutex = Mutex()
 
     val hasToken: Boolean get() = tokens.read().isNotBlank()
 
@@ -68,9 +72,7 @@ class PlaylistSyncEngine @Inject constructor(
 
     suspend fun setSaved(userId: String, videoId: String, target: String, saved: Boolean) {
         if (userId.isBlank() || videoId.isBlank() || target.isBlank()) return
-        val now = clock.now()
-        store.putMembership(userId, videoId, target, saved, dirty = true, updatedAt = now)
-        store.enqueue(userId, videoId, target, saved, createdAt = now)
+        store.saveLocalIntent(userId, videoId, target, saved, clock.now())
     }
 
     suspend fun createAndSave(
@@ -97,29 +99,45 @@ class PlaylistSyncEngine @Inject constructor(
 
     suspend fun flush(userId: String, limit: Int = DEFAULT_BATCH): Int {
         if (userId.isBlank()) return 0
-        // 站点只在页面里下发 CSRF Token：本地没有时必须现取一次，否则队列永远发不出去
-        if (!hasToken) rememberToken(runCatching { remote.fetchToken() }.getOrDefault(""))
-        var sent = 0
-        while (true) {
-            val token = tokens.read().takeIf { it.isNotBlank() } ?: return sent
-            val due = store.dueEntries(userId, clock.now(), limit)
-            if (due.isEmpty()) return sent
-            var progressed = false
-            for (entry in due) {
-                runCatching { remote.setSaved(entry.videoId, entry.target, entry.desired, token) }
-                    .onSuccess { result ->
-                        rememberToken(result.csrfToken)
-                        store.markSynced(userId, entry.videoId, entry.target, result.saved, clock.now())
-                        store.complete(entry.id)
-                        sent++
-                        progressed = true
-                    }
-                    .onFailure {
-                        val attempts = entry.attempts + 1
-                        store.postpone(entry.id, attempts, clock.now() + retryDelayMillis(attempts))
-                    }
+        return flushMutex.withLock {
+            // 站点只在页面里下发 CSRF Token：本地没有时必须现取一次，否则队列永远发不出去
+            if (!hasToken) rememberToken(runCatching { remote.fetchToken() }.getOrDefault(""))
+            var sent = 0
+            while (true) {
+                val token = tokens.read().takeIf { it.isNotBlank() } ?: break
+                val due = store.dueEntries(userId, clock.now(), limit)
+                if (due.isEmpty()) break
+                var progressed = false
+                for (entry in due) {
+                    runCatching { remote.setSaved(entry.videoId, entry.target, entry.desired, token) }
+                        .onSuccess { result ->
+                            rememberToken(result.csrfToken)
+                            progressed = true
+                            if (store.completeSynced(
+                                    userId,
+                                    entry.videoId,
+                                    entry.target,
+                                    entry.desired,
+                                    result.saved,
+                                    clock.now()
+                                )
+                            ) {
+                                sent++
+                            }
+                        }
+                        .onFailure {
+                            val attempts = entry.attempts + 1
+                            store.postpone(
+                                entry.id,
+                                entry.desired,
+                                attempts,
+                                clock.now() + retryDelayMillis(attempts)
+                            )
+                        }
+                }
+                if (!progressed) break
             }
-            if (!progressed) return sent
+            sent
         }
     }
 

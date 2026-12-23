@@ -112,7 +112,6 @@ class SessionStore @Inject constructor(
         // 未显式指定时取当前 baseUrl 的 host（手填 Cookie / 透传场景），调用方无法提供时该值为空，
         // 此时宁可不注入，也不能把它发给用户后来改成的任意镜像站。
         val domain = sourceDomain?.trim()?.lowercase()?.ifBlank { null } ?: currentBaseHost()
-        val sessionReady = storage.isSessionReady()
         val committed = storage.writeBlocking {
             putBoolean(PreferenceKeys.ALREADY_LOGIN, true)
             putString(PreferenceKeys.LOGIN_COOKIE, safeCookie)
@@ -123,9 +122,9 @@ class SessionStore @Inject constructor(
             AppLogger.logError(
                 "Preferences",
                 if (storage.hasSessionFailed()) {
-                    "加密存储不可用，登录凭据仅保留在内存中（不落盘），重启后需重新登录"
+                    "加密存储本次打开失败，登录凭据暂未落盘（后续写入会继续尝试落盘）"
                 } else {
-                    "登录凭据同步落盘失败，仅保留在内存中"
+                    "登录凭据本次同步落盘未完成"
                 }
             )
         }
@@ -141,7 +140,7 @@ class SessionStore @Inject constructor(
         _savedUserIdFlow.value = id
         return when {
             committed -> SessionSaveResult.PERSISTED
-            storage.hasSessionFailed() || !sessionReady -> SessionSaveResult.MEMORY_ONLY
+            storage.hasSessionFailed() || !storage.isSessionReady() -> SessionSaveResult.MEMORY_ONLY
             else -> SessionSaveResult.FAILED
         }
     }
@@ -165,7 +164,6 @@ class SessionStore @Inject constructor(
         val safe = cookieString.take(8192)
         // 域名只认这次校验实际发生的站点：改了 baseUrl 换镜像后，旧 Cookie 不应被发到新域名
         val domain = sourceDomain?.trim()?.lowercase()?.ifBlank { null }
-        val sessionReady = storage.isSessionReady()
         val committed = storage.writeBlocking {
             putString(PreferenceKeys.CF_COOKIE, safe)
             if (domain != null) putString(PreferenceKeys.CF_COOKIE_DOMAIN, domain)
@@ -174,9 +172,9 @@ class SessionStore @Inject constructor(
             AppLogger.logError(
                 "Preferences",
                 if (storage.hasSessionFailed()) {
-                    "加密存储不可用，Cloudflare Cookie 仅保留在内存中（不落盘）"
+                    "加密存储本次打开失败，Cloudflare Cookie 暂未落盘（后续写入会继续尝试落盘）"
                 } else {
-                    "Cloudflare Cookie 同步落盘失败，仅保留在内存中"
+                    "Cloudflare Cookie 本次同步落盘未完成"
                 }
             )
         }
@@ -184,7 +182,7 @@ class SessionStore @Inject constructor(
         _cloudFlareCookieFlow.value = SessionCookie(safe)
         return when {
             committed -> SessionSaveResult.PERSISTED
-            storage.hasSessionFailed() || !sessionReady -> SessionSaveResult.MEMORY_ONLY
+            storage.hasSessionFailed() || !storage.isSessionReady() -> SessionSaveResult.MEMORY_ONLY
             else -> SessionSaveResult.FAILED
         }
     }

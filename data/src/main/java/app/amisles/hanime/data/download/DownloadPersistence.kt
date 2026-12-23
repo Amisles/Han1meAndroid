@@ -54,10 +54,20 @@ internal class DownloadPersistence(
         signal.trySend(Unit)
     }
 
+    fun enqueueIfNotDeleted(task: DownloadTask) {
+        var enqueued = false
+        synchronized(pendingLock) {
+            if (task.id !in pendingDeletes && !pendingWrites.containsKey(task.id)) {
+                pendingWrites[task.id] = task
+                enqueued = true
+            }
+        }
+        if (enqueued) signal.trySend(Unit)
+    }
+
     suspend fun flush() = writeMutex.withLock {
         val (deletedIds, batch) = synchronized(pendingLock) {
             val deletes = pendingDeletes.toList()
-            pendingDeletes.clear()
             val writes = pendingWrites.values.toList()
             pendingWrites.clear()
             deletes to writes
@@ -65,6 +75,11 @@ internal class DownloadPersistence(
         deletedIds.forEach { id -> dao.deleteDownload(id) }
         if (batch.isNotEmpty()) {
             dao.upsertAll(batch.map { it.toEntity() })
+        }
+        if (deletedIds.isNotEmpty()) {
+            synchronized(pendingLock) {
+                pendingDeletes.removeAll(deletedIds.toSet())
+            }
         }
     }
 }

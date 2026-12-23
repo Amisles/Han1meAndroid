@@ -258,6 +258,7 @@ fun VideoPlayer(
     val seekPreviewState = remember { mutableStateOf<Long?>(null) }
     var seekPreview by seekPreviewState
     var previewFrame by remember { mutableStateOf<ImageBitmap?>(null) }
+    val framePreview = remember { PlayerFramePreview() }
     val brightnessState = remember(activity) {
         mutableFloatStateOf(
             activity?.window?.attributes?.screenBrightness?.takeIf { it >= 0f } ?: 0.5f
@@ -486,11 +487,11 @@ fun VideoPlayer(
         showPoster = posterUrl.isNotEmpty()
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(framePreview) {
         onDispose {
             // 先解绑播放服务（会话随之释放），调用方随后才释放播放器
             playback.detach()
-            PlayerFramePreview.release()
+            framePreview.release()
         }
     }
 
@@ -683,9 +684,7 @@ fun VideoPlayer(
             return@LaunchedEffect
         }
         delay(SEEK_PREVIEW_DEBOUNCE_MS)
-        val bitmap = withContext(Dispatchers.IO) {
-            PlayerFramePreview.frameAt(currentSourceUrl, target, appPrefs.antiHotlinkReferer)
-        }
+        val bitmap = framePreview.frameAt(currentSourceUrl, target, appPrefs.antiHotlinkReferer)
         previewFrame = bitmap?.asImageBitmap()
     }
 

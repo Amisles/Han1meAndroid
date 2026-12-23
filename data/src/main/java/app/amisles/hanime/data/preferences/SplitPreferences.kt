@@ -114,9 +114,9 @@ private class SplitEditor(
     }
 
     override fun commit(): Boolean {
-        val hotCommitted = hot.commit()
-        if (!secureTouched) return hotCommitted
-        return hotCommitted && secure.commit()
+        if (!secureTouched) return hot.commit()
+        if (!secure.commit()) return false
+        return hot.commit()
     }
 
     override fun apply() {
@@ -128,19 +128,29 @@ private class SplitEditor(
 /**
  * 会话存储的句柄：加密存储由后台线程打开，本类负责在打开前后提供一致的读写语义。
  *
- * 打开前的写入按顺序排队，打开后一次性补写；[written] 供会话回填判断「本次进程已写过加密键」，
- * 避免刚登录就被磁盘上的旧值覆盖。打开失败后不再重试，凭据只留在内存里。
+ * 未就绪时的写入按顺序排队，队列补写与新写入在同一把锁内串行落盘，保证后提交的写入不会被
+ * 早先排队的补写覆盖；[written] 供会话回填判断「本次进程已写过加密键」，避免刚登录就被磁盘旧值覆盖。
+ * 打开失败保留队列并允许后续重试；同步提交在未就绪时会等待真实落盘结果（有超时上限）。
  */
 internal class SecureSession {
 
-    private val lock = Any()
-    private val pending = mutableListOf<(SharedPreferences.Editor) -> Unit>()
+    private class PendingBatch(
+        val ops: List<(SharedPreferences.Editor) -> Unit>,
+        val hasRemoval: Boolean,
+        var persisted: Boolean = false
+    )
+
+    private val lock = java.lang.Object()
+    private val pending = mutableListOf<PendingBatch>()
 
     @Volatile
     private var store: SharedPreferences? = null
 
     @Volatile
     private var failed = false
+
+    @Volatile
+    private var opening = false
 
     @Volatile
     var written: Boolean = false
@@ -173,37 +183,107 @@ internal class SecureSession {
 
     fun edit(): SharedPreferences.Editor = DeferredEditor(this)
 
-    fun submit(ops: List<(SharedPreferences.Editor) -> Unit>, commit: Boolean): Boolean {
-        written = true
-        val target = synchronized(lock) {
+    fun submit(ops: List<(SharedPreferences.Editor) -> Unit>, commit: Boolean, hasRemoval: Boolean = false): Boolean {
+        if (ops.isEmpty()) return true
+        val batch = PendingBatch(ops, hasRemoval)
+        var startOpen = false
+
+        synchronized(lock) {
+            written = true
             val current = store
-            if (current == null) pending += ops
-            current
+            if (current != null) {
+                flushPendingLocked(current)
+                if (pending.isEmpty()) {
+                    val persistedNow = replay(current, ops, commit)
+                    batch.persisted = persistedNow
+                    return persistedNow
+                }
+            }
+            if (!enqueueLocked(batch)) return false
+            if (!commit) return true
+            if (onDemandOpen == null) return false
+            if (!opening) {
+                opening = true
+                startOpen = true
+            }
         }
-        if (target == null) {
-            if (!failed) onDemandOpen?.invoke()
-            return false
+
+        if (startOpen) {
+            try {
+                onDemandOpen?.invoke()
+            } catch (_: Exception) {
+                synchronized(lock) {
+                    opening = false
+                    lock.notifyAll()
+                }
+            }
         }
-        return replay(target, ops, commit)
+
+        synchronized(lock) {
+            val deadline = System.currentTimeMillis() + OPEN_WAIT_TIMEOUT_MS
+            while (!batch.persisted && !failed) {
+                val remaining = deadline - System.currentTimeMillis()
+                if (remaining <= 0L) break
+                try {
+                    lock.wait(remaining)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+            if (!batch.persisted) {
+                store?.let { flushPendingLocked(it) }
+            }
+            if (!batch.persisted && !batch.hasRemoval) {
+                pending.remove(batch)
+            }
+            return batch.persisted
+        }
     }
 
     fun attach(opened: SharedPreferences?) {
-        val queued: List<(SharedPreferences.Editor) -> Unit>
+        var queuePersisted = true
         synchronized(lock) {
-            if (store != null) return
-            store = opened
-            failed = opened == null
-            queued = pending.toList()
-            pending.clear()
-        }
-        if (opened != null && queued.isNotEmpty()) {
-            val committed = replay(opened, queued, commit = true)
-            if (!committed) {
-                app.amisles.hanime.core.common.util.AppLogger.logError(
-                    "Preferences",
-                    "会话存储在打开后补写失败，凭据可能只在本次进程内有效"
-                )
+            if (store == null) {
+                store = opened
+                failed = opened == null
+                if (opened != null) {
+                    flushPendingLocked(opened)
+                    queuePersisted = pending.isEmpty()
+                }
             }
+            opening = false
+            lock.notifyAll()
+        }
+        if (!queuePersisted) {
+            app.amisles.hanime.core.common.util.AppLogger.logError(
+                "Preferences",
+                "会话存储打开后补写未完成，后续写入将继续按序重试落盘"
+            )
+        }
+    }
+
+    fun finishOpening() {
+        synchronized(lock) {
+            opening = false
+            lock.notifyAll()
+        }
+    }
+
+    private fun enqueueLocked(batch: PendingBatch): Boolean {
+        if (pending.size >= MAX_PENDING_BATCHES) return false
+        pending += batch
+        return true
+    }
+
+    private fun flushPendingLocked(target: SharedPreferences) {
+        if (pending.isEmpty()) return
+        val iterator = pending.iterator()
+        while (iterator.hasNext()) {
+            val batch = iterator.next()
+            if (!replay(target, batch.ops, commit = true)) break
+            batch.persisted = true
+            iterator.remove()
         }
     }
 
@@ -219,11 +299,17 @@ internal class SecureSession {
             true
         }
     }
+
+    companion object {
+        private const val OPEN_WAIT_TIMEOUT_MS = 3_000L
+        private const val MAX_PENDING_BATCHES = 256
+    }
 }
 
 private class DeferredEditor(private val session: SecureSession) : SharedPreferences.Editor {
 
     private val ops = mutableListOf<(SharedPreferences.Editor) -> Unit>()
+    private var hasRemoval = false
 
     private fun record(op: (SharedPreferences.Editor) -> Unit): SharedPreferences.Editor {
         ops += op
@@ -248,13 +334,19 @@ private class DeferredEditor(private val session: SecureSession) : SharedPrefere
     override fun putBoolean(key: String, value: Boolean): SharedPreferences.Editor =
         record { it.putBoolean(key, value) }
 
-    override fun remove(key: String): SharedPreferences.Editor = record { it.remove(key) }
+    override fun remove(key: String): SharedPreferences.Editor {
+        hasRemoval = true
+        return record { it.remove(key) }
+    }
 
-    override fun clear(): SharedPreferences.Editor = record { it.clear() }
+    override fun clear(): SharedPreferences.Editor {
+        hasRemoval = true
+        return record { it.clear() }
+    }
 
-    override fun commit(): Boolean = session.submit(ops, commit = true)
+    override fun commit(): Boolean = session.submit(ops, commit = true, hasRemoval = hasRemoval)
 
     override fun apply() {
-        session.submit(ops, commit = false)
+        session.submit(ops, commit = false, hasRemoval = hasRemoval)
     }
 }
