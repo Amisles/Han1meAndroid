@@ -483,7 +483,8 @@ fun FavoriteScreen(
 
     if (isSelectionMode && selectedIds.isNotEmpty()) {
         BottomActionBar(
-            label = stringResource(R.string.search_selected_count, selectedIds.size)
+            label = stringResource(R.string.search_selected_count, selectedIds.size),
+            modifier = Modifier.padding(bottom = 68.dp)
         ) {
             BottomBarAction(
                 text = stringResource(R.string.common_delete),

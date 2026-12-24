@@ -157,6 +157,7 @@ fun DownloadScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .padding(bottom = 68.dp)
             .background(MaterialTheme.colorScheme.background)
     ) {
     RefreshableContent(

@@ -44,8 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -162,15 +160,10 @@ fun ProfileScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.background)
-                    )
-                )
-                .padding(20.dp)
-        ) {
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(15.dp),
@@ -183,10 +176,7 @@ fun ProfileScreen(
                         .width(56.dp)
                         .height(56.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (isLogin) Color.White.copy(alpha = 0.15f)
-                            else Color.White.copy(alpha = 0.2f)
-                        ),
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isLogin) {
@@ -222,7 +212,7 @@ fun ProfileScreen(
                     Text(
                         text = if (isLogin) stringResource(R.string.profile_logged_in) else stringResource(R.string.profile_click_login),
                         fontSize = 12.sp,
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.clickable(enabled = !isLogin) {
                             if (!isLogin) tryNavigateToLogin()
                         }
@@ -234,7 +224,7 @@ fun ProfileScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
-                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
+                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 StatItem(

@@ -1,6 +1,5 @@
 package app.amisles.hanime.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +29,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.amisles.hanime.core.ui.R
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 sealed class Screen(val route: String, val labelResId: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     object Home : Screen("home", R.string.nav_home, Icons.Default.Home)
@@ -47,17 +49,25 @@ private val BottomNavItemMinHeight = 56.dp
 fun BottomNav(
     currentRoute: String,
     onNavigate: (String) -> Unit,
+    hazeState: HazeState,
     showLabels: Boolean = false
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .hazeEffect(hazeState) {
+                backgroundColor = colorScheme.surface
+                tints = listOf(HazeTint(colorScheme.surface.copy(alpha = 0.72f)))
+                blurRadius = 18.dp
+                noiseFactor = 0.08f
+                fallbackTint = HazeTint(colorScheme.surface.copy(alpha = 0.92f))
+            }
     ) {
         // 顶部分隔线，浅色/深色模式下均能与页面背景区分出清晰边界
         HorizontalDivider(
             thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outline
+            color = colorScheme.outlineVariant.copy(alpha = 0.6f)
         )
         Row(
             modifier = Modifier

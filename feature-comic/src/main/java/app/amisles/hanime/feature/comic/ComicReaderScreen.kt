@@ -1,6 +1,7 @@
 package app.amisles.hanime.feature.comic
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -719,7 +720,7 @@ private fun PageJumpPanel(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .surfaceEdge(shape, borderWidth = 2.dp)
+                                .border(2.dp, MaterialTheme.colorScheme.primary, shape)
                         )
                     }
                 }

@@ -405,7 +405,8 @@ fun HistoryScreen(
 
     if (isSelectionMode && selectedIds.isNotEmpty()) {
         BottomActionBar(
-            label = stringResource(R.string.history_selected_count, selectedIds.size)
+            label = stringResource(R.string.history_selected_count, selectedIds.size),
+            modifier = Modifier.padding(bottom = 68.dp)
         ) {
             BottomBarAction(
                 text = stringResource(R.string.common_delete),
@@ -422,7 +423,8 @@ fun HistoryScreen(
     if (!isSelectionMode && history.isNotEmpty()) {
         BottomActionBar(
             label = stringResource(R.string.history_count, filteredHistory.size),
-            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 68.dp)
         ) {
             BottomBarAction(
                 text = stringResource(R.string.common_clear),

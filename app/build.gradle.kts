@@ -128,6 +128,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.haze)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)

@@ -157,7 +157,7 @@ fun VideoListItem(
         ).dp,
         card.cornerMode
     )
-    val cardStyle = if (card.style == CardStyle.AUTO) CardStyle.OUTLINED else card.style
+    val cardStyle = if (card.style == CardStyle.AUTO) CardStyle.FILLED else card.style
     val coverRatio = videoCoverAspectRatio(video)
     val baseThumbWidth = thumbnailWidth ?: cfg.listThumbnailWidth
     // 竖版封面按高度反推宽度，使两种卡片的缩略图区高度接近，避免行高大幅跳动

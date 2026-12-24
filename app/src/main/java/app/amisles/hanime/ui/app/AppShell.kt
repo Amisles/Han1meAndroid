@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -62,6 +61,8 @@ import app.amisles.hanime.ui.components.NavRail
 import app.amisles.hanime.ui.components.VideoQuickActionsHost
 import app.amisles.hanime.ui.viewmodel.VideoLocalStateViewModel
 import app.amisles.hanime.ui.viewmodel.VideoQuickActionsViewModel
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -78,6 +79,7 @@ fun HanimeApp(
     crashSettings: CrashSettings
 ) {
     val navController = rememberNavController()
+    val hazeState = rememberHazeState()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     // 必须取「基础路由」：带参目的地的 route 是完整模板，与底部导航的短路由永不相等。
     val entryRoute = navBackStackEntry?.destination?.route?.baseRoute()
@@ -177,18 +179,17 @@ fun HanimeApp(
                         BottomNav(
                             currentRoute = currentRoute,
                             onNavigate = { route -> navController.navigateToTab(route) },
-                            showLabels = uiCfg.navBarShowLabels
+                            showLabels = uiCfg.navBarShowLabels,
+                            hazeState = hazeState
                         )
                     }
                 }
-            ) { innerPadding ->
+            ) {
                 val immersiveRoute = currentRoute.startsWith("localPlayer")
                 val navModifier = if (immersiveRoute) {
                     Modifier
                 } else {
-                    Modifier
-                        .navigationBarsPadding()
-                        .padding(bottom = innerPadding.calculateBottomPadding())
+                    Modifier.navigationBarsPadding()
                 }
                 CompositionLocalProvider(LocalVideoLocalState provides videoLocalState) {
                     HanimeNavGraph(
@@ -196,7 +197,7 @@ fun HanimeApp(
                         onOpenProfile = { profileOpen = true },
                         onVideoLongClick = onVideoLongClick,
                         onFavoriteAll = { videos -> quickActionsVm.favoriteAll(videos) },
-                        modifier = if (useRail || immersiveRoute) {
+                        modifier = (if (useRail || immersiveRoute) {
                             navModifier
                         } else {
                             navModifier.swipeToOpenDrawer(
@@ -205,7 +206,7 @@ fun HanimeApp(
                                 velocityThresholdPx = swipeVelocityThresholdPx,
                                 onOpen = swipeOpenProfile
                             )
-                        }
+                        }).then(if (showBottomBar && !useRail) Modifier.hazeSource(hazeState) else Modifier)
                     )
                 }
             }
