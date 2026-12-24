@@ -23,10 +23,10 @@ class HomeFeedPlanTest {
 
     @Test
     fun `head keys precede section anchors`() {
-        val plan = planHomeFeed(input())
+        val plan = planHomeFeed(input().copy(showRefreshError = true, hasBanner = true))
 
         assertEquals(
-            listOf("home-header", "home-category", "home-section-0-B"),
+            listOf("home-refresh-error", "home-banner", "home-section-0-B"),
             plan.itemKeys.take(3)
         )
         assertEquals(2, plan.sectionTitleToIndex["B"])
@@ -56,7 +56,6 @@ class HomeFeedPlanTest {
         widthClass = WindowWidthSizeClass.Compact,
         columns = 2,
         twoColumnSections = false,
-        showCategoryBar = true,
         showRefreshError = false,
         twoColumnHero = false,
         hasBanner = false,

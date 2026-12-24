@@ -133,8 +133,6 @@ internal fun rowThumbnailWidth(
 }
 
 private enum class HomeItemType {
-    HEADER,
-    CATEGORY,
     SKELETON,
     ERROR,
     REFRESH_ERROR,
@@ -338,7 +336,7 @@ fun HomeScreenContent(
     val twoColumnHero = heroLayout.twoColumn && banner != null
     val feedPlan = remember(
         sections, homeConfig, sizeInfo.widthClass, columns, twoColumnSections,
-        cfg.homeShowCategoryBar, error != null, sections.isNotEmpty(),
+        error != null, sections.isNotEmpty(),
         twoColumnHero, banner != null, continueWatching.isNotEmpty(), watchLater.isNotEmpty(),
         weeklyReportVisible, weeklyReport != null
     ) {
@@ -349,7 +347,6 @@ fun HomeScreenContent(
                 widthClass = sizeInfo.widthClass,
                 columns = columns,
                 twoColumnSections = twoColumnSections,
-                showCategoryBar = cfg.homeShowCategoryBar,
                 showRefreshError = error != null && sections.isNotEmpty(),
                 twoColumnHero = twoColumnHero,
                 hasBanner = banner != null,
@@ -404,42 +401,38 @@ fun HomeScreenContent(
             .statusBarsPadding()
     ) {
         ResponsiveContent {
-        // 状态栏内边距已由外层 PullToRefreshBox 提供，这里不再叠加，否则顶部留白翻倍
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(if (twoColumnSections) 2 else 1),
-            state = listState,
-            horizontalArrangement = Arrangement.spacedBy(HOME_SECTION_GAP),
-            modifier = Modifier
-                .fillMaxSize()
-        ) {
-        item(key = "home-header", contentType = HomeItemType.HEADER, span = StaggeredGridItemSpan.FullLine) {
-            Header(
-                siteUrl = siteUrl,
-                onSearchNavigate = onNavigateToSearch,
-                onProfileClick = onProfileClick,
-                onComicClick = onComicClick
-            )
-        }
-
-        if (cfg.homeShowCategoryBar) {
-            item(key = "home-category", contentType = HomeItemType.CATEGORY, span = StaggeredGridItemSpan.FullLine) {
-                CategoryScroll(
-                    selectedCategory = selectedCategory,
-                    onCategorySelected = { category ->
-                        selectedCategory = category
-                        val targetIndex = sectionTitleToIndex[category]
-                        if (targetIndex != null) {
-                            scope.launch {
-                                listState.animateScrollToItem(targetIndex, scrollOffset = -20)
-                            }
-                        } else {
-                            onGenreSearch(category)
-                        }
-                    }
+            Column(modifier = Modifier.fillMaxSize()) {
+                Header(
+                    siteUrl = siteUrl,
+                    onSearchNavigate = onNavigateToSearch,
+                    onProfileClick = onProfileClick,
+                    onComicClick = onComicClick
                 )
-            }
-        }
-
+                if (cfg.homeShowCategoryBar) {
+                    CategoryScroll(
+                        selectedCategory = selectedCategory,
+                        onCategorySelected = { category ->
+                            selectedCategory = category
+                            val targetIndex = sectionTitleToIndex[category]
+                            if (targetIndex != null) {
+                                scope.launch {
+                                    listState.animateScrollToItem(targetIndex, scrollOffset = -20)
+                                }
+                            } else {
+                                onGenreSearch(category)
+                            }
+                        }
+                    )
+                }
+                // 状态栏内边距已由外层 PullToRefreshBox 提供，这里不再叠加，否则顶部留白翻倍
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(if (twoColumnSections) 2 else 1),
+                    state = listState,
+                    horizontalArrangement = Arrangement.spacedBy(HOME_SECTION_GAP),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
         if (isLoading) {
             item(key = "home-loading", contentType = HomeItemType.SKELETON, span = StaggeredGridItemSpan.FullLine) {
                 HomeSkeletonScreen()
@@ -633,8 +626,9 @@ fun HomeScreenContent(
                 Spacer(modifier = Modifier.height(20.dp))
             }
         }
-    }
-    }
+        }
+            }
+        }
     }
 }
 
