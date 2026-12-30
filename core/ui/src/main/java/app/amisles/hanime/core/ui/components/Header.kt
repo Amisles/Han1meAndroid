@@ -1,6 +1,5 @@
 package app.amisles.hanime.core.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,13 +41,13 @@ fun Header(
     siteUrl: String? = null,
     onSearchNavigate: () -> Unit = {},
     onProfileClick: (() -> Unit)? = null,
-    onComicClick: (() -> Unit)? = null
+    onComicClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
 ) {
     val compact = LocalUiConfig.current.compactHomeHeader
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 15.dp, vertical = if (compact) 4.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -56,7 +56,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,9 +97,14 @@ import app.amisles.hanime.core.ui.model.categories
 import app.amisles.hanime.core.ui.model.homeSectionTitleResMap
 import app.amisles.hanime.core.ui.theme.LocalUiConfig
 import app.amisles.hanime.core.ui.theme.UiConfig
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private const val PREFETCH_SECTION_COUNT = 2
 
@@ -113,6 +120,18 @@ private const val SKELETON_SECTION_COUNT = 3
 private const val SKELETON_HERO_SIDE_BLOCKS = 2
 private const val SKELETON_CAROUSEL_CARDS = 2
 private val SKELETON_SECTION_TITLES = listOf("最新上市", "最新上传", "本日排行")
+
+@Composable
+private fun Modifier.homeHeaderHaze(hazeState: HazeState): Modifier {
+    val colorScheme = MaterialTheme.colorScheme
+    return hazeEffect(hazeState) {
+        backgroundColor = colorScheme.surface
+        tints = listOf(HazeTint(colorScheme.surface.copy(alpha = 0.72f)))
+        blurRadius = 18.dp
+        noiseFactor = 0.08f
+        fallbackTint = HazeTint(colorScheme.surface.copy(alpha = 0.92f))
+    }
+}
 
 internal fun skeletonRowCount(itemCount: Int, columns: Int): Int {
     val safeColumns = columns.coerceAtLeast(1)
@@ -319,6 +338,9 @@ fun HomeScreenContent(
     onOpenSiteSettings: () -> Unit = {}
 ) {
     val listState = rememberLazyStaggeredGridState()
+    val hazeState = remember { HazeState() }
+    val density = LocalDensity.current
+    var headerHeight by remember { mutableStateOf(0.dp) }
     val scope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
     val sizeInfo = currentWindowSizeInfo()
@@ -404,37 +426,16 @@ fun HomeScreenContent(
             .statusBarsPadding()
     ) {
         ResponsiveContent {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Header(
-                    siteUrl = siteUrl,
-                    onSearchNavigate = onNavigateToSearch,
-                    onProfileClick = onProfileClick,
-                    onComicClick = onComicClick
-                )
-                if (cfg.homeShowCategoryBar) {
-                    CategoryScroll(
-                        selectedCategory = selectedCategory,
-                        onCategorySelected = { category ->
-                            selectedCategory = category
-                            val targetIndex = sectionTitleToIndex[category]
-                            if (targetIndex != null) {
-                                scope.launch {
-                                    listState.animateScrollToItem(targetIndex, scrollOffset = -20)
-                                }
-                            } else {
-                                onGenreSearch(category)
-                            }
-                        }
-                    )
-                }
+            Box(modifier = Modifier.fillMaxSize()) {
                 // 状态栏内边距已由外层 PullToRefreshBox 提供，这里不再叠加，否则顶部留白翻倍
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(if (twoColumnSections) 2 else 1),
                     state = listState,
+                    contentPadding = PaddingValues(top = headerHeight),
                     horizontalArrangement = Arrangement.spacedBy(HOME_SECTION_GAP),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
+                        .hazeSource(hazeState)
                 ) {
         if (isLoading) {
             item(key = "home-loading", contentType = HomeItemType.SKELETON, span = StaggeredGridItemSpan.FullLine) {
@@ -630,6 +631,37 @@ fun HomeScreenContent(
             }
         }
         }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .onGloballyPositioned { headerHeight = with(density) { it.size.height.toDp() } }
+                ) {
+                    Header(
+                        siteUrl = siteUrl,
+                        onSearchNavigate = onNavigateToSearch,
+                        onProfileClick = onProfileClick,
+                        onComicClick = onComicClick,
+                        modifier = Modifier.homeHeaderHaze(hazeState)
+                    )
+                    if (cfg.homeShowCategoryBar) {
+                        CategoryScroll(
+                            selectedCategory = selectedCategory,
+                            onCategorySelected = { category ->
+                                selectedCategory = category
+                                val targetIndex = sectionTitleToIndex[category]
+                                if (targetIndex != null) {
+                                    scope.launch {
+                                        val offset = with(density) { (headerHeight + 8.dp).toPx() }
+                                        listState.animateScrollToItem(targetIndex, scrollOffset = -offset.roundToInt())
+                                    }
+                                } else {
+                                    onGenreSearch(category)
+                                }
+                            }
+                        )
+                    }
+                }
             }
         }
     }
