@@ -9,9 +9,12 @@ import app.amisles.hanime.domain.repository.AppLockResult
 import app.amisles.hanime.domain.repository.AppLockSettings
 import app.amisles.hanime.domain.repository.VideoDetailCacheRepository
 import app.amisles.hanime.domain.remote.CloudflareChallenge
+import app.amisles.hanime.domain.remote.CloudflareChallengeException
+import app.amisles.hanime.domain.repository.ContentRepository
 import app.amisles.hanime.domain.repository.PersistenceHealth
 import app.amisles.hanime.domain.repository.SessionRepository
 import app.amisles.hanime.domain.repository.SettingsRepository
+import app.amisles.hanime.domain.result.AppResult
 import app.amisles.hanime.domain.preferences.ThemeMode
 import app.amisles.hanime.core.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -76,7 +79,8 @@ class SettingsViewModel @Inject constructor(
     private val session: SessionRepository,
     private val videoDetailCache: VideoDetailCacheRepository,
     private val persistenceHealth: PersistenceHealth,
-    private val appLock: AppLockSettings
+    private val appLock: AppLockSettings,
+    private val content: ContentRepository
 ) : AndroidViewModel(app) {
 
     private val _events = MutableSharedFlow<SettingsUiEvent>(
@@ -182,7 +186,21 @@ class SettingsViewModel @Inject constructor(
             _events.tryEmit(SettingsUiEvent.Toast(R.string.settings_cloudflare_verify_no_host))
             return
         }
-        CloudflareChallenge.request(host)
+        viewModelScope.launch {
+            when (val probe = withContext(Dispatchers.IO) { content.getHomeData() }) {
+                is AppResult.Success ->
+                    _events.tryEmit(SettingsUiEvent.Toast(R.string.settings_cloudflare_verify_not_needed))
+
+                is AppResult.Error ->
+                    if (probe.exception is CloudflareChallengeException) {
+                        CloudflareChallenge.request(host)
+                    } else {
+                        _events.tryEmit(SettingsUiEvent.Toast(R.string.settings_cloudflare_verify_probe_failed))
+                    }
+
+                is AppResult.Loading -> Unit
+            }
+        }
     }
 
     fun setAppLanguage(code: String) {

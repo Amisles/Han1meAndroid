@@ -661,6 +661,8 @@
     <string name="settings_cloudflare_verify">人機驗證</string>
     <string name="settings_cloudflare_verify_summary">站點要求驗證時，在此手動完成</string>
     <string name="settings_cloudflare_verify_no_host">官網網址無效，請先在設定中填寫站點位址</string>
+    <string name="settings_cloudflare_verify_not_needed">目前站點無需人機驗證</string>
+    <string name="settings_cloudflare_verify_probe_failed">無法連線至站點，請檢查網路後重試</string>
 
     <!-- 屏蔽作者：长按卡片与详情页的入口、撤销窗口、设置页管理 -->
     <string name="block_author_action">封鎖该作者「%1$s」</string>

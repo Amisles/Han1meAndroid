@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,18 +37,18 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.amisles.hanime.core.common.util.BrowserUserAgent
 import app.amisles.hanime.core.ui.R
-
-/** 登录 WebView 的落地页：只有官方域名能登录，镜像站登录接口会返回「站点维护中」。 */
-private val LOGIN_URL = WebLoginPolicy.LOGIN_URLS.first()
+import app.amisles.hanime.core.ui.theme.LocalAppPreferences
 
 @Composable
 internal fun WebViewLoginTab(vm: LoginViewModel) {
-    val webViewRef = remember { mutableStateOf<WebView?>(null) }
-    val configured = remember { mutableStateOf(false) }
+    val baseUrl by LocalAppPreferences.current.baseUrlFlow.collectAsStateWithLifecycle()
+    val loginUrl = remember(baseUrl) { WebLoginPolicy.loginUrlFor(baseUrl) }
+    val webViewRef = remember(loginUrl) { mutableStateOf<WebView?>(null) }
+    val configured = remember(loginUrl) { mutableStateOf(false) }
     // 进入本 Tab 时已存在的 Cookie：用来判断当前会话是不是这一轮登录换出来的。
-    val session = remember(vm) {
+    val session = remember(loginUrl, vm) {
         LoginWebSession(
-            cookieAtStart = CookieManager.getInstance().getCookie(LOGIN_URL).orEmpty(),
+            cookieAtStart = CookieManager.getInstance().getCookie(loginUrl).orEmpty(),
             onLoginVerified = vm::completeWebViewLogin
         )
     }
@@ -64,38 +65,40 @@ internal fun WebViewLoginTab(vm: LoginViewModel) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    val cookieManager = CookieManager.getInstance()
-                    cookieManager.setAcceptCookie(true)
-                    // Google 授权是跨站流程：回调期间 Cookie 在 hanime1.me 与 accounts.google.com 之间往返
-                    cookieManager.setAcceptThirdPartyCookies(this, true)
-                    webViewClient = LoginWebViewClient(ctx, session)
+        key(loginUrl) {
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        val cookieManager = CookieManager.getInstance()
+                        cookieManager.setAcceptCookie(true)
+                        // Google 授权是跨站流程：回调期间 Cookie 在官方站点与 accounts.google.com 之间往返
+                        cookieManager.setAcceptThirdPartyCookies(this, true)
+                        webViewClient = LoginWebViewClient(ctx, session)
 
-                    post {
-                        if (configured.value) return@post
-                        configured.value = true
-                        settings.useWideViewPort = true
-                        settings.loadWithOverviewMode = true
-                        settings.setSupportZoom(false)
-                        settings.allowFileAccess = false
-                        settings.allowContentAccess = false
-                        // 登录页为 HTTPS，允许 http 子资源会让中间人注入脚本读取表单
-                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                        // Google 账号选择可能走 window.open：留在同一 WebView 内并允许脚本开窗
-                        settings.setSupportMultipleWindows(false)
-                        settings.javaScriptCanOpenWindowsAutomatically = true
-                        // 与后台请求同一串 UA：cf_clearance 与 UA 绑定，且不能带 WebView 的 "; wv" 标记
-                        settings.userAgentString = BrowserUserAgent.VALUE
-                        loadUrl(LOGIN_URL)
-                    }
-                }.also { webViewRef.value = it }
-            },
-            modifier = Modifier.fillMaxSize()
-        )
+                        post {
+                            if (configured.value) return@post
+                            configured.value = true
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                            settings.setSupportZoom(false)
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            // 登录页为 HTTPS，允许 http 子资源会让中间人注入脚本读取表单
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            // Google 账号选择可能走 window.open：留在同一 WebView 内并允许脚本开窗
+                            settings.setSupportMultipleWindows(false)
+                            settings.javaScriptCanOpenWindowsAutomatically = true
+                            // 与后台请求同一串 UA：cf_clearance 与 UA 绑定，且不能带 WebView 的 "; wv" 标记
+                            settings.userAgentString = BrowserUserAgent.VALUE
+                            loadUrl(loginUrl)
+                        }
+                    }.also { webViewRef.value = it }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         if (session.loading) {
             Box(
@@ -197,7 +200,7 @@ internal fun WebViewLoginTab(vm: LoginViewModel) {
                         TextButton(onClick = {
                             // 新的一轮登录必须复位授权标记，否则正常浏览会被上一轮当成授权中途而拦下。
                             session.reloadLogin()
-                            webViewRef.value?.loadUrl(LOGIN_URL)
+                            webViewRef.value?.loadUrl(loginUrl)
                         }) {
                             Text(
                                 text = stringResource(R.string.login_webview_reload_login),

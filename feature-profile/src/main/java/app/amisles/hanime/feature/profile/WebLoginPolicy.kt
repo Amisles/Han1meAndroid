@@ -16,6 +16,9 @@ object WebLoginPolicy {
 
     val LOGIN_URLS = OFFICIAL_HOSTS.map { "https://$it/login" }
 
+    fun loginUrlFor(baseUrl: String): String =
+        if (isOfficialHost(baseUrl)) "${baseUrl.trimEnd('/')}/login" else LOGIN_URLS.first()
+
     /**
      * 第三方 OAuth 提供方（Google 登录）。
      *

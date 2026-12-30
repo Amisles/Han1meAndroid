@@ -661,6 +661,8 @@
     <string name="settings_cloudflare_verify">Human Verification</string>
     <string name="settings_cloudflare_verify_summary">Complete it manually when the site asks</string>
     <string name="settings_cloudflare_verify_no_host">Invalid site address, please set it in settings first</string>
+    <string name="settings_cloudflare_verify_not_needed">Human verification is not required for the current site</string>
+    <string name="settings_cloudflare_verify_probe_failed">Cannot reach the site. Check your network and retry.</string>
 
     <!-- 屏蔽作者：长按卡片与详情页的入口、撤销窗口、设置页管理 -->
     <string name="block_author_action">Block this author “%1$s”</string>

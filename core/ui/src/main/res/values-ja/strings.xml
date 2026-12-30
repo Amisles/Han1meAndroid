@@ -678,6 +678,8 @@
     <string name="settings_cloudflare_verify">人機認証</string>
     <string name="settings_cloudflare_verify_summary">サイトから要求されたらここで手動認証</string>
     <string name="settings_cloudflare_verify_no_host">サイトの URL が無効です。設定で登録してください</string>
+    <string name="settings_cloudflare_verify_not_needed">現在のサイトに人機認証は不要です</string>
+    <string name="settings_cloudflare_verify_probe_failed">サイトに接続できません。ネットワークを確認して再試行してください。</string>
 
     <!-- 屏蔽作者：长按卡片与详情页的入口、撤销窗口、设置页管理 -->
     <string name="block_author_action">「%1$s」をブロック</string>

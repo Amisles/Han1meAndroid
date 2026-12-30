@@ -114,4 +114,17 @@ class WebLoginPolicyTest {
         assertTrue(WebLoginPolicy.isLoginPage(WebLoginPolicy.LOGIN_URLS.first()))
         assertTrue(WebLoginPolicy.isOfficialHost(WebLoginPolicy.LOGIN_URLS.first()))
     }
+
+    @Test
+    fun `login url follows configured official host`() {
+        assertEquals("https://hanime1.me/login", WebLoginPolicy.loginUrlFor("https://hanime1.me"))
+        assertEquals("https://hanimeone.me/login", WebLoginPolicy.loginUrlFor("https://hanimeone.me"))
+        assertEquals("https://www.hanimeone.me/login", WebLoginPolicy.loginUrlFor("https://www.hanimeone.me/"))
+    }
+
+    @Test
+    fun `login url falls back to default official host for unsupported sites`() {
+        assertEquals("https://hanime1.me/login", WebLoginPolicy.loginUrlFor("https://hanime2.one"))
+        assertEquals("https://hanime1.me/login", WebLoginPolicy.loginUrlFor("not a url"))
+    }
 }
