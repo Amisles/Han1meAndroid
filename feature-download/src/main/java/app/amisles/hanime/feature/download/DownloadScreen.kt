@@ -47,6 +47,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Download
 import app.amisles.hanime.domain.model.DownloadRenameResult
+import app.amisles.hanime.domain.model.DownloadStatus
 import app.amisles.hanime.domain.model.DownloadTask
 import app.amisles.hanime.core.ui.components.AnchorDropdownButton
 import app.amisles.hanime.core.ui.components.SearchField
@@ -137,6 +138,7 @@ fun DownloadScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var deleteTargetId by remember { mutableStateOf<Int?>(null) }
     var renameTarget by remember { mutableStateOf<DownloadTask?>(null) }
+    var actionSheetTask by remember { mutableStateOf<DownloadTask?>(null) }
 
     Box(
         modifier = Modifier
@@ -361,6 +363,7 @@ fun DownloadScreen(
                                 isSelectionMode = isSelectionMode,
                                 isSelected = task.id in selectedIds,
                                 actions = DownloadItemActions(
+                                    onLongClick = { actionSheetTask = task },
                                     onToggleSelection = {
                                         selection.toggle(task.id)
                                     },
@@ -390,6 +393,7 @@ fun DownloadScreen(
                                 isSelectionMode = isSelectionMode,
                                 isSelected = task.id in selectedIds,
                                 actions = DownloadItemActions(
+                                    onLongClick = { actionSheetTask = task },
                                     onToggleSelection = {
                                         selection.toggle(task.id)
                                     },
@@ -418,6 +422,7 @@ fun DownloadScreen(
                                 isSelectionMode = isSelectionMode,
                                 isSelected = task.id in selectedIds,
                                 actions = DownloadItemActions(
+                                    onLongClick = { actionSheetTask = task },
                                     onToggleSelection = {
                                         selection.toggle(task.id)
                                     },
@@ -446,16 +451,11 @@ fun DownloadScreen(
                                 isSelectionMode = isSelectionMode,
                                 isSelected = task.id in selectedIds,
                                 actions = DownloadItemActions(
+                                    onLongClick = { actionSheetTask = task },
                                     onToggleSelection = {
                                         selection.toggle(task.id)
                                     },
-                                    onPlayClick = { onPlayLocalVideo(task.filePath) },
-                                    onRenameClick = { renameTarget = task },
-                                    onDeleteClick = {
-                                        // 删除已完成任务会连带删除本地文件，先确认
-                                        deleteTargetId = task.id
-                                        showDeleteConfirm = true
-                                    }
+                                    onPlayClick = { onPlayLocalVideo(task.filePath) }
                                 )
                             )
                         }
@@ -491,18 +491,13 @@ fun DownloadScreen(
                                     isSelectionMode = isSelectionMode,
                                     isSelected = task.id in selectedIds,
                                     actions = DownloadItemActions(
+                                    onLongClick = { actionSheetTask = task },
                                         onToggleSelection = { selection.toggle(task.id) },
                                         onPauseClick = { viewModel.pauseDownload(task.id) },
                                         onResumeClick = { viewModel.resumeDownload(task.id) },
                                         onCancelClick = { viewModel.cancelDownload(task.id) },
                                         onRetryClick = { viewModel.resumeDownload(task.id) },
-                                        onPlayClick = { onPlayLocalVideo(task.filePath) },
-                                        onRenameClick = { renameTarget = task },
-                                        onDeleteClick = {
-                                            // 删除已完成任务会连带删除本地文件，先确认
-                                            deleteTargetId = task.id
-                                            showDeleteConfirm = true
-                                        }
+                                        onPlayClick = { onPlayLocalVideo(task.filePath) }
                                     )
                                 )
                             }
@@ -611,6 +606,22 @@ fun DownloadScreen(
         )
     }
 
+    val sheetTask = actionSheetTask
+    if (sheetTask != null) {
+        DownloadTaskActionSheet(
+            task = sheetTask,
+            onRename = { renameTarget = sheetTask },
+            onDelete = {
+                if (sheetTask.status == DownloadStatus.COMPLETED) {
+                    deleteTargetId = sheetTask.id
+                    showDeleteConfirm = true
+                } else {
+                    viewModel.cancelDownload(sheetTask.id)
+                }
+            },
+            onDismiss = { actionSheetTask = null }
+        )
+    }
     }
 }
 

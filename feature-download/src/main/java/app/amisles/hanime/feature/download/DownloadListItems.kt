@@ -1,7 +1,7 @@
 package app.amisles.hanime.feature.download
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VerticalAlignTop
@@ -67,8 +65,7 @@ internal data class DownloadItemActions(
     val onCancelClick: () -> Unit = {},
     val onRetryClick: () -> Unit = {},
     val onPlayClick: () -> Unit = {},
-    val onRenameClick: () -> Unit = {},
-    val onDeleteClick: () -> Unit = {},
+    val onLongClick: () -> Unit = {},
     val onMoveToFront: () -> Unit = {},
 )
 
@@ -133,10 +130,14 @@ internal fun DownloadTaskItem(
             .surfaceEdge(RoundedCornerShape(8.dp))
             .clip(RoundedCornerShape(8.dp))
             // 已完成项整卡可点即播放；选中模式优先切换选中态。其余状态不可点，避免出现无响应的点击反馈
-            .clickable(
-                enabled = isSelectionMode || task.status == DownloadStatus.COMPLETED
+            .combinedClickable(
+                onLongClick = if (isSelectionMode) null else actions.onLongClick
             ) {
-                if (isSelectionMode) actions.onToggleSelection() else actions.onPlayClick()
+                if (isSelectionMode) {
+                    actions.onToggleSelection()
+                } else if (task.status == DownloadStatus.COMPLETED) {
+                    actions.onPlayClick()
+                }
             }
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -349,38 +350,6 @@ internal fun DownloadTaskItem(
                     }
                 }
 
-                // 重命名只对成品文件有意义：未完成的文件由下载流程按命名规则继续写入
-                if (task.status == DownloadStatus.COMPLETED) {
-                    IconButton(
-                        onClick = actions.onRenameClick,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = stringResource(R.string.download_rename),
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = {
-                        if (task.status == DownloadStatus.COMPLETED) {
-                            actions.onDeleteClick()
-                        } else {
-                            actions.onCancelClick()
-                        }
-                    },
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.common_delete),
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
             }
         }
     }
