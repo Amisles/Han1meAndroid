@@ -41,7 +41,7 @@ data class UiConfig(
     val bannerShowTags: Boolean = true,
     val bannerMaxTags: Int = 5,
     val navigationStyle: NavigationStyle = NavigationStyle.AUTO,
-    val navBarShowLabels: Boolean = false,
+    val navBarShowLabels: Boolean = true,
     val compactHomeHeader: Boolean = false,
     val homeShowCategoryBar: Boolean = true,
     val continueCardStyle: ContinueCardStyle = ContinueCardStyle.COVER,
