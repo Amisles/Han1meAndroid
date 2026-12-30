@@ -34,7 +34,7 @@
     <string name="home_load_failed">首頁載入失敗</string>
     <string name="home_continue_removed">已從繼續觀看移除</string>
     <string name="first_run_notice_title">使用前須知</string>
-    <string name="first_run_notice_body">本應用完全免費，是 Han1me 官方網站的第三方用戶端。應用內所有影片的版權均歸 Han1me 官方及影片作者所有，本應用僅提供媒體展示，不儲存任何影片內容。</string>
+    <string name="first_run_notice_body">本應用為免費開源的第三方 Android 用戶端，僅供個人學習與研究使用，不生產、不託管、不散發任何內容；與 Han1me 官方網站及其營運方不存在任何從屬、授權、合作、代言或背書關係，相關名稱與商標歸各自權利人所有。\n\n【R18 警告】本應用展示的站點包含成人內容，僅面向成年人，未成年人請勿使用，請遵守所在地區的法律法規。\n\n應用內所有影片、封面與文字的版權均歸目標網站及原作者／權利人所有。本應用僅透過常規請求取得目標網站回傳的原始 HTML 並解析展示，不存在破解、繞過付費或存取控制、竄改請求、批次抓取、攻擊或干擾目標網站等任何非法行為；收藏、歷史與下載等資料僅保存在您的裝置本機。</string>
     <string name="first_run_notice_acknowledge">我已知曉</string>
     <string name="first_run_notice_acknowledge_countdown">我已知曉（%1$d s）</string>
     <string name="search_placeholder">輸入關鍵詞搜尋</string>

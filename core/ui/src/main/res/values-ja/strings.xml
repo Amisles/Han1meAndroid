@@ -34,7 +34,7 @@
     <string name="home_load_failed">ホームの読み込みに失敗しました</string>
     <string name="home_continue_removed">「続きを見る」から削除しました</string>
     <string name="first_run_notice_title">ご利用の前に</string>
-    <string name="first_run_notice_body">本アプリは完全無料で、Han1me 公式サイトのサードパーティ製クライアントです。アプリ内に表示されるすべての動画の著作権は Han1me 公式および各動画の制作者に帰属し、本アプリはメディアの表示のみを行い、動画コンテンツを保存しません。</string>
+    <string name="first_run_notice_body">本アプリは無料・オープンソースのサードパーティ製 Android クライアントで、個人の学習・研究目的にのみ提供されます。コンテンツの制作・ホスティング・配布は行わず、Han1me 公式サイトおよびその運営者とは一切の所属・許諾・提携・推薦・スポンサー関係がありません。関連する名称および商標は各権利者に帰属します。\n\n【R18 警告】本アプリで表示されるサイトには成人向けコンテンツが含まれます。18 歳未満の方はご利用にならないでください。利用地域の法令を遵守してください。\n\n動画・サムネイル・テキストなどの著作権はすべて対象サイトおよび各制作者・権利者に帰属します。本アプリは通常のリクエストで対象サイトから返された生の HTML のみを取得・解析して表示し、クラッキング、有料・アクセス制限の回避、リクエストの改変、一括スクレイピング、サイトへの攻撃や運営妨害などの違法行為は一切行いません。お気に入り・履歴・ダウンロードはお使いの端末内にのみ保存されます。</string>
     <string name="first_run_notice_acknowledge">承知しました</string>
     <string name="first_run_notice_acknowledge_countdown">承知しました（%1$d 秒）</string>
     <string name="search_placeholder">キーワードを入力して検索</string>
