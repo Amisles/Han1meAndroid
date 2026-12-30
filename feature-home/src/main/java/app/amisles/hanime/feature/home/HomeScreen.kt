@@ -658,7 +658,8 @@ fun HomeScreenContent(
                                 } else {
                                     onGenreSearch(category)
                                 }
-                            }
+                            },
+                            modifier = Modifier.homeHeaderHaze(hazeState)
                         )
                     }
                 }
