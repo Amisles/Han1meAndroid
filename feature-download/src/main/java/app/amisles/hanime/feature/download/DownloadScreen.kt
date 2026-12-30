@@ -3,7 +3,6 @@ package app.amisles.hanime.feature.download
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -22,13 +21,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -49,7 +46,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Storage
 import app.amisles.hanime.domain.model.DownloadRenameResult
 import app.amisles.hanime.domain.model.DownloadTask
 import app.amisles.hanime.core.ui.components.AnchorDropdownButton
@@ -102,19 +98,7 @@ fun DownloadScreen(
     val resources = LocalResources.current
     val viewModel: DownloadViewModel = hiltViewModel()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
-    val storageInfo by viewModel.storageInfo.collectAsStateWithLifecycle()
     val gateState by viewModel.gateState.collectAsStateWithLifecycle()
-    // 不用 rememberSaveable：面板是一次性的浮层，离开页面再回来不应保持展开
-    var showStoragePanel by remember { mutableStateOf(false) }
-
-    LaunchedEffect(showStoragePanel) {
-        if (showStoragePanel) viewModel.refreshStorageInfo()
-    }
-
-    // 离开下载页时收起面板，避免返回后仍停留在一个过期的浮层上
-    DisposableEffect(Unit) {
-        onDispose { showStoragePanel = false }
-    }
 
     val downloadLaunchers = rememberDownloadScreenLaunchers(viewModel)
 
@@ -161,10 +145,7 @@ fun DownloadScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
     RefreshableContent(
-        onRefresh = {
-            viewModel.rescanDownloads()
-            viewModel.refreshStorageInfo()
-        },
+        onRefresh = { viewModel.rescanDownloads() },
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
@@ -630,62 +611,6 @@ fun DownloadScreen(
         )
     }
 
-    // 面板展开时铺一层透明遮罩：点击空白处即收起。
-    // 遮罩不拦截内容的滚动（只是吞掉点击），所以列表仍可正常滑动。
-    if (showStoragePanel) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { showStoragePanel = false }
-        )
-    }
-
-    // 存储面板入口：悬浮在内容之上，不占用列表空间；点开后以气泡形式展示用量
-    Box(
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(end = 18.dp, bottom = 86.dp)
-    ) {
-        if (showStoragePanel) {
-            storageInfo?.let { info ->
-                DownloadStorageBubble(
-                    info = info,
-                    onClearOrphans = {
-                        viewModel.clearOrphanPartmaps { viewModel.refreshStorageInfo() }
-                    },
-                    onDismiss = { showStoragePanel = false },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(bottom = 56.dp)
-                        .widthIn(max = 300.dp)
-                )
-            }
-        }
-
-        FloatingActionButton(
-            onClick = { showStoragePanel = !showStoragePanel },
-            containerColor = if (showStoragePanel) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            },
-            contentColor = if (showStoragePanel) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.align(Alignment.BottomEnd)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Storage,
-                contentDescription = stringResource(R.string.download_storage_title),
-                modifier = Modifier.size(22.dp)
-            )
-        }
-    }
     }
 }
 

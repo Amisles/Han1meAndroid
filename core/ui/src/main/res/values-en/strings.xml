@@ -1126,11 +1126,6 @@
     <string name="comic_reader_page_of">%1$d / %2$d</string>
     <string name="comic_reader_page_short">Page %1$d</string>
     <string name="backup_error_checksum">The backup file is corrupted or incomplete. Please export it again.</string>
-    <string name="download_storage_title">Storage</string>
-    <string name="download_storage_free">%1$s free</string>
-    <string name="download_storage_used">%1$s used</string>
-    <string name="download_storage_orphans">%1$d leftover files (%2$s)</string>
-    <string name="download_storage_clean">Clean</string>
     <string name="home_continue_watching">Continue watching</string>
     <string name="home_continue_remaining">%1$s left</string>
     <string name="subscription_reminder_channel">Subscription updates</string>

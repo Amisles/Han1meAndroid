@@ -3,7 +3,6 @@ package app.amisles.hanime.domain.repository
 import app.amisles.hanime.domain.model.DownloadGateState
 import app.amisles.hanime.domain.model.DownloadRenameResult
 import app.amisles.hanime.domain.model.DownloadStatus
-import app.amisles.hanime.domain.model.DownloadStorageInfo
 import app.amisles.hanime.domain.model.DownloadTask
 import app.amisles.hanime.domain.model.StartDownloadResult
 import kotlinx.coroutines.flow.Flow
@@ -59,9 +58,6 @@ interface DownloadRepository {
      */
     suspend fun renameCompletedDownload(taskId: Int, newTitle: String): DownloadRenameResult
 
-    /** 存储面板数据：目录、已用 / 剩余空间、孤儿位图统计。 */
-    suspend fun getStorageInfo(): DownloadStorageInfo
-
     /** 调度闸门状态：因「仅 Wi-Fi / 仅充电 / 仅夜间」中的哪些条件而暂停启动新任务。 */
     val gateState: StateFlow<DownloadGateState>
 
@@ -96,9 +92,6 @@ interface DownloadRepository {
      * @return 成功导入的任务数。
      */
     suspend fun importMigration(bytes: ByteArray): Int
-
-    /** 清理无任务引用的位图文件，返回释放字节数。 */
-    suspend fun clearOrphanPartmaps(): Long
 
     /** 重新扫描下载目录，把尚未登记的历史成品文件补进任务列表；返回新认领的数量。 */
     suspend fun rescanExistingDownloads(): Int

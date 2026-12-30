@@ -5,7 +5,6 @@ import app.amisles.hanime.core.common.util.AppLogger
 import app.amisles.hanime.data.parser.ParserUtils
 import app.amisles.hanime.domain.model.DownloadRenameResult
 import app.amisles.hanime.domain.model.DownloadStatus
-import app.amisles.hanime.domain.model.DownloadStorageInfo
 import app.amisles.hanime.domain.model.DownloadTask
 import app.amisles.hanime.domain.repository.DownloadSettings
 import java.io.File
@@ -123,24 +122,6 @@ internal class DownloadStorageMaintenance(
                     totalBytes = item.size
                 )
             }
-    }
-
-    suspend fun storageInfo(): DownloadStorageInfo = withContext(Dispatchers.IO) {
-        val dir = DownloadStorageInspector.currentDirectory(
-            appContext.getExternalFilesDir(null),
-            settings.downloadStoragePath
-        )
-        val activePaths = store.tasks.value.mapTo(HashSet()) { it.filePath }
-        DownloadStorageInspector.inspect(dir, activePaths)
-    }
-
-    suspend fun clearOrphanPartmaps(): Long = withContext(Dispatchers.IO) {
-        val dir = DownloadStorageInspector.currentDirectory(
-            appContext.getExternalFilesDir(null),
-            settings.downloadStoragePath
-        )
-        val activePaths = store.tasks.value.mapTo(HashSet()) { it.filePath }
-        DownloadStorageInspector.clearOrphanPartmaps(dir, activePaths)
     }
 
     suspend fun rescanExistingDownloads(): Int = withContext(Dispatchers.IO) {

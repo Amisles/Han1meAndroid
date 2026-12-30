@@ -7,7 +7,6 @@ import app.amisles.hanime.domain.model.DownloadGateState
 import app.amisles.hanime.domain.model.DownloadRenameResult
 import app.amisles.hanime.domain.model.DownloadStatus
 import app.amisles.hanime.domain.model.DownloadStatusPolicy
-import app.amisles.hanime.domain.model.DownloadStorageInfo
 import app.amisles.hanime.domain.model.DownloadTask
 import app.amisles.hanime.domain.model.StartDownloadResult
 import app.amisles.hanime.domain.repository.DownloadRepository
@@ -197,10 +196,6 @@ class DownloadManager @Inject constructor(
         }
 
     override fun isManagedDownloadPath(path: String): Boolean = maintenance.isManagedPath(path)
-
-    override suspend fun getStorageInfo(): DownloadStorageInfo = maintenance.storageInfo()
-
-    override suspend fun clearOrphanPartmaps(): Long = maintenance.clearOrphanPartmaps()
 
     override suspend fun rescanExistingDownloads(): Int = maintenance.rescanExistingDownloads()
 
