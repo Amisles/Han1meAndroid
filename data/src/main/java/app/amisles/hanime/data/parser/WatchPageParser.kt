@@ -75,13 +75,13 @@ class WatchPageParser @Inject constructor(
      */
     private fun parseMain(doc: Document, html: String, baseUrl: String): VideoDetail {
         val videoTag: Element? = doc.selectFirst("video#player")
-        val defaultSourceUrl = videoTag?.let { it.attr("abs:src").ifEmpty { it.attr("src") } } ?: ""
+        val defaultSourceUrl = videoTag?.let { sourceUrl(it) } ?: ""
         val posterUrl = videoTag?.let { it.attr("abs:poster").ifEmpty { it.attr("poster") } } ?: ""
 
         val sources = mutableListOf<VideoSource>()
         val sourceTags = doc.select("video#player source")
         for (source in sourceTags) {
-            val src = source.attr("abs:src").ifEmpty { source.attr("src") }
+            val src = sourceUrl(source)
             val size = source.attr("size").toIntOrNull() ?: 0
             val type = source.attr("type").trim()
             if (src.isNotEmpty()) {
@@ -162,6 +162,7 @@ class WatchPageParser @Inject constructor(
         val commentCount = doc.selectFirst("input[name=\"comment-count\"]")
             ?.attr("value")?.trim()?.toIntOrNull()
             ?: COMMENT_COUNT_REGEX.find(html)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            ?: doc.selectFirst("#tab-comments-count")?.text()?.trim()?.toIntOrNull()
             ?: 0
 
         val resolvedDefaultSourceUrl = if (defaultSourceUrl.isEmpty() && sources.isNotEmpty()) {
@@ -218,6 +219,14 @@ class WatchPageParser @Inject constructor(
 
     private fun linkHref(link: Element): String =
         link.attr("abs:href").ifEmpty { link.attr("href") }.trim()
+
+    private fun sourceUrl(element: Element): String {
+        for (key in listOf("abs:src", "src", "abs:data-src", "data-src")) {
+            val value = element.attr(key)
+            if (value.isNotEmpty()) return value
+        }
+        return ""
+    }
 
     private fun isAuthorPageLink(href: String): Boolean {
         val idMatch = USER_ID_REGEX.find(href) ?: return false

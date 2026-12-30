@@ -629,6 +629,45 @@ class WatchPageParserTest {
     }
 
     @Test
+    fun `parse reads sources from data-src when src is absent`() {
+        val html = """
+            <html><body>
+                <video id="player" poster="https://cdn.example.com/poster.jpg">
+                    <source data-src="https://www.hanime2.one/jmpres/27,abc/410100-720p.mp4?secure=abc==,1798653600" size="720" type="video/mp4">
+                    <source data-src="https://www.hanime2.one/jmpres/27,abc/410100-480p.mp4?secure=def==,1798653600" size="480" type="video/mp4">
+                    <source data-src="https://www.hanime2.one/jmpres/27,abc/410100-1080p.mp4?secure=ghi==,1798653600" size="1080" type="video/mp4">
+                    <source data-src="https://www.hanime2.one/jmpres/27,abc/410100-2160p.mp4?secure=jkl==,1798653600" size="2160" type="video/mp4">
+                </video>
+                <h3 id="shareBtn-title">[Artist] Real Title</h3>
+            </body></html>
+        """.trimIndent()
+        val detail = parser.parse(html, "https://www.hanime2.one")!!
+        assertEquals(4, detail.videoSources.size)
+        assertEquals(2160, detail.videoSources[0].size)
+        assertEquals(
+            "https://www.hanime2.one/jmpres/27,abc/410100-2160p.mp4?secure=jkl==,1798653600",
+            detail.videoSources[0].url
+        )
+        assertEquals(
+            "https://www.hanime2.one/jmpres/27,abc/410100-720p.mp4?secure=abc==,1798653600",
+            detail.defaultSourceUrl
+        )
+    }
+
+    @Test
+    fun `parse extracts comment count from tab badge`() {
+        val html = """
+            <html><body>
+                <video id="player" src="https://cdn.example.com/v.mp4"/>
+                <h3 id="shareBtn-title">Title</h3>
+                <span id="tab-comments-count">15</span>
+            </body></html>
+        """.trimIndent()
+        val detail = parser.parse(html, baseUrl)!!
+        assertEquals(15, detail.commentCount)
+    }
+
+    @Test
     fun `parse reads valid js user id`() {
         val html = """
             <html><body>
