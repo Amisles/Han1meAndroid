@@ -20,12 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.amisles.hanime.core.ui.util.AppSnackbar
-import app.amisles.hanime.core.ui.R
 
 internal class DownloadScreenLaunchers(
-    val importMigration: () -> Unit,
     val notificationPermissionMissing: Boolean,
     val mediaPermissionMissing: Boolean,
     val requestNotificationPermission: () -> Unit,
@@ -100,41 +96,7 @@ internal fun rememberDownloadScreenLaunchers(viewModel: DownloadViewModel): Down
 
     LaunchedEffect(Unit) { viewModel.rescanDownloads() }
 
-    val migrationExportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
-        // 用户取消时也要清掉内存副本，否则会一直占着几 MB 直到下次导出
-        if (uri == null) viewModel.consumeMigrationBytes()
-        else viewModel.writeMigrationTo(uri, context)
-    }
-
-    val migrationImportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let {
-            viewModel.readMigrationFrom(it, context) { count ->
-                AppSnackbar.show(
-                    context.getString(
-                        if (count > 0) R.string.download_migration_import_done
-                        else R.string.download_migration_import_failed,
-                        count
-                    )
-                )
-            }
-        }
-    }
-
-    val migrationBytes by viewModel.migrationBytes.collectAsStateWithLifecycle()
-    LaunchedEffect(migrationBytes) {
-        migrationBytes?.let {
-            migrationExportLauncher.launch("hanime-downloads-" + System.currentTimeMillis() + ".zip")
-        }
-    }
-
     return DownloadScreenLaunchers(
-        importMigration = {
-            migrationImportLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
-        },
         notificationPermissionMissing = notificationMissing,
         mediaPermissionMissing = mediaMissing,
         requestNotificationPermission = {

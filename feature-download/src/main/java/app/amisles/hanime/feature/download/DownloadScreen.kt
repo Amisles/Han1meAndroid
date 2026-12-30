@@ -224,29 +224,10 @@ fun DownloadScreen(
                 }
             }
 
-            // 导入入口始终可用：换机后列表为空正是最需要导入的时候
             if (!isSelectionMode) {
                 WrappingActionRow(
                     modifier = Modifier.padding(horizontal = 15.dp, vertical = 2.dp)
                 ) {
-                    if (tasks.isNotEmpty()) {
-                        QueueActionButton(
-                            label = stringResource(R.string.download_migration_export),
-                            onClick = {
-                                viewModel.exportMigration {
-                                    AppSnackbar.show(
-                                        resources.getString(R.string.download_migration_export_empty)
-                                    )
-                                }
-                            }
-                        )
-                    }
-                    QueueActionButton(
-                        label = stringResource(R.string.download_migration_import),
-                        onClick = {
-                            downloadLaunchers.importMigration()
-                        }
-                    )
                     if (downloadingTasks.isNotEmpty()) {
                         QueueActionButton(
                             label = stringResource(R.string.download_queue_pause_all),

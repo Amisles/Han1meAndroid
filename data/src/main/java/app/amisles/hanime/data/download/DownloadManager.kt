@@ -79,9 +79,6 @@ class DownloadManager @Inject constructor(
         maintenance,
         scope
     )
-    private val migration = DownloadMigrationArchive(store, persistence) {
-        maintenance.resolveDownloadDir()
-    }
     private val restorer = DownloadRestorer(
         downloadDao,
         store,
@@ -198,10 +195,6 @@ class DownloadManager @Inject constructor(
     override fun isManagedDownloadPath(path: String): Boolean = maintenance.isManagedPath(path)
 
     override suspend fun rescanExistingDownloads(): Int = maintenance.rescanExistingDownloads()
-
-    override suspend fun exportMigration(): ByteArray? = migration.export()
-
-    override suspend fun importMigration(bytes: ByteArray): Int = migration.import(bytes)
 
     override suspend fun suspendForBackupImport() = session.suspendForBackupImport()
 
