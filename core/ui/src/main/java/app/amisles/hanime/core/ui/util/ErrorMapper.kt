@@ -5,6 +5,7 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.cert.CertificateException
@@ -18,6 +19,7 @@ enum class ErrorKind {
     NETWORK_UNAVAILABLE,
     TIMEOUT,
     TLS,
+    CONNECTION_RESET,
     NETWORK,
     UNKNOWN
 }
@@ -33,6 +35,7 @@ object ErrorMapper {
         is InterruptedIOException -> ErrorKind.TIMEOUT
         is SSLException,
         is CertificateException -> ErrorKind.TLS
+        is SocketException -> ErrorKind.CONNECTION_RESET
         is IOException -> ErrorKind.NETWORK
         else -> ErrorKind.UNKNOWN
     }
@@ -44,6 +47,7 @@ object ErrorMapper {
             ErrorKind.NETWORK_UNAVAILABLE -> context.getString(R.string.error_network_unavailable)
             ErrorKind.TIMEOUT -> context.getString(R.string.error_network_timeout)
             ErrorKind.TLS -> context.getString(R.string.error_network_tls)
+            ErrorKind.CONNECTION_RESET -> context.getString(R.string.error_connection_reset)
             ErrorKind.NETWORK -> context.getString(R.string.error_network_generic)
             ErrorKind.UNKNOWN -> fallback
         }

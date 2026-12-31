@@ -2,6 +2,7 @@ package app.amisles.hanime.core.ui.util
 
 import java.io.IOException
 import java.net.ConnectException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.cert.CertificateException
@@ -37,6 +38,14 @@ class ErrorMapperTest {
     @Test
     fun certificateErrorIsTls() {
         assertEquals(ErrorKind.TLS, ErrorMapper.kindOf(CertificateException("expired")))
+    }
+
+    @Test
+    fun connectionResetIsConnectionReset() {
+        assertEquals(
+            ErrorKind.CONNECTION_RESET,
+            ErrorMapper.kindOf(SocketException("Connection reset"))
+        )
     }
 
     @Test

@@ -217,7 +217,7 @@ class NetworkDiagnostics @Inject constructor(
                 status = DiagnosticStatus.FAIL,
                 detail = "连接异常：${e.javaClass.simpleName} - ${e.message}",
                 latencyMs = System.currentTimeMillis() - start,
-                suggestion = "请检查网络连接"
+                suggestion = resetSuggestion(e)
             )
         } catch (e: IllegalArgumentException) {
             connectivityResult(
@@ -228,6 +228,13 @@ class NetworkDiagnostics @Inject constructor(
             )
         }
     }
+
+    private fun resetSuggestion(error: IOException): String? =
+        if (error.message?.contains("reset", ignoreCase = true) == true) {
+            "连接被重置，可能是 SNI 或目标 IP 在当前网络下被拦截；建议在设置中开启 DoH、使用私人 DNS 或更换网络"
+        } else {
+            null
+        }
 
     /** 连接可达性结果工厂，统一 type/title，避免各分支重复书写。 */
     private fun connectivityResult(
@@ -297,7 +304,7 @@ class NetworkDiagnostics @Inject constructor(
                 title = "SSL 证书",
                 detail = "SSL 检测异常：${e.javaClass.simpleName} - ${e.message}",
                 latencyMs = System.currentTimeMillis() - start,
-                suggestion = "请检查网络或切换镜像站"
+                suggestion = resetSuggestion(e) ?: "请检查网络或切换镜像站"
             )
         } catch (e: ClassCastException) {
             DiagnosticResult(
@@ -359,7 +366,7 @@ class NetworkDiagnostics @Inject constructor(
                 title = "镜像站状态",
                 detail = "镜像站检测失败：${e.javaClass.simpleName} - ${e.message}",
                 latencyMs = System.currentTimeMillis() - start,
-                suggestion = "请检查网络或切换镜像站"
+                suggestion = resetSuggestion(e) ?: "请检查网络或切换镜像站"
             )
         } catch (e: IllegalArgumentException) {
             DiagnosticResult(

@@ -1222,6 +1222,7 @@
     <string name="error_network_unavailable">ネットワークに接続できません。接続を確認して再試行してください。</string>
     <string name="error_network_timeout">接続がタイムアウトしました。このサイトに直接アクセスできない可能性があります。サイト URL の変更か回線の確認をお試しください</string>
     <string name="error_network_tls">安全な接続に失敗しました。ネットワーク環境を確認するか、ミラーサイトを変更してください。</string>
+    <string name="error_connection_reset">接続がリセットされました。現在のネットワークで遮断されている可能性があります。DoH を有効にするか、別のネットワークへ切り替えてください。</string>
     <string name="error_network_generic">リクエストに失敗しました。しばらくしてから再試行してください。</string>
     <string name="cd_downloaded">ダウンロード済み</string>
     <string name="cd_favorite">お気に入り</string>
