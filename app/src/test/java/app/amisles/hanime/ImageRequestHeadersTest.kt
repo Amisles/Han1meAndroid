@@ -1,6 +1,7 @@
 package app.amisles.hanime
 
 import app.amisles.hanime.core.common.util.BrowserUserAgent
+import app.amisles.hanime.data.remote.AppDns
 import app.amisles.hanime.data.remote.VideoAntiHotlinkProvider
 import app.amisles.hanime.domain.remote.VideoAntiHotlink
 import app.amisles.hanime.domain.repository.SiteSettings
@@ -17,21 +18,25 @@ import okhttp3.Request
  */
 class ImageRequestHeadersTest {
 
+    private val site = object : SiteSettings {
+        override val baseUrl: String = "https://hanime1.me"
+        override val baseUrlFlow: StateFlow<String> = MutableStateFlow(baseUrl)
+        override fun setBaseUrl(url: String): Boolean = true
+        override val dohUrl: String = ""
+        override val dohUrlFlow: StateFlow<String> = MutableStateFlow(dohUrl)
+        override fun setDohUrl(url: String): Boolean = true
+        override val isLoginSupported: Boolean = true
+        override val loginSupportedFlow: StateFlow<Boolean> = MutableStateFlow(true)
+        override val subscriptionReminder: Boolean = false
+        override val subscriptionReminderFlow: StateFlow<Boolean> = MutableStateFlow(false)
+        override fun setSubscriptionReminder(enabled: Boolean) = Unit
+        override val subscriptionSeenVideoIds: Set<String> = emptySet()
+        override fun setSubscriptionSeenVideoIds(ids: Set<String>) = Unit
+    }
+
     private val client = ImageHttpClient(
-        VideoAntiHotlinkProvider(
-            object : SiteSettings {
-                override val baseUrl: String = "https://hanime1.me"
-                override val baseUrlFlow: StateFlow<String> = MutableStateFlow(baseUrl)
-                override fun setBaseUrl(url: String): Boolean = true
-                override val isLoginSupported: Boolean = true
-                override val loginSupportedFlow: StateFlow<Boolean> = MutableStateFlow(true)
-                override val subscriptionReminder: Boolean = false
-                override val subscriptionReminderFlow: StateFlow<Boolean> = MutableStateFlow(false)
-                override fun setSubscriptionReminder(enabled: Boolean) = Unit
-                override val subscriptionSeenVideoIds: Set<String> = emptySet()
-                override fun setSubscriptionSeenVideoIds(ids: Set<String>) = Unit
-            }
-        )
+        VideoAntiHotlinkProvider(site),
+        AppDns(site)
     )
 
     private fun request(): Request = Request.Builder()

@@ -18,6 +18,7 @@ internal object PreferenceKeys {
 
     const val MAX_DOWNLOAD_CONCURRENT = "max_download_concurrent"
     const val BASE_URL = "base_url"
+    const val DOH_URL = "doh_url"
     const val APP_LANGUAGE = "app_language"
     const val THEME_MODE = "theme_mode"
     const val DYNAMIC_COLOR = "dynamic_color"

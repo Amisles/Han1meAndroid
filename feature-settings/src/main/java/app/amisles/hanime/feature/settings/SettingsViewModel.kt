@@ -46,6 +46,7 @@ data class SettingsUiState(
     val downloadNightOnly: Boolean = false,
     val subscriptionReminder: Boolean = false,
     val baseUrl: String = SettingsRepository.DEFAULT_BASE_URL,
+    val dohUrl: String = "",
     val isLoginSupported: Boolean = true,
     val downloadStoragePath: String = "",
     val longPressBoostSpeed: Float = 2f,
@@ -120,6 +121,8 @@ class SettingsViewModel @Inject constructor(
         state.copy(watchStatsEnabled = enabled)
     }.combine(settings.downloadStoragePathFlow) { state, storagePath ->
         state.copy(downloadStoragePath = storagePath)
+    }.combine(settings.dohUrlFlow) { state, dohUrl ->
+        state.copy(dohUrl = dohUrl)
     }.combine(settings.longPressBoostSpeedFlow) { state, speed ->
         state.copy(longPressBoostSpeed = speed)
     }.combine(settings.doubleTapSeekFlow) { state, enabled ->
@@ -310,6 +313,14 @@ class SettingsViewModel @Inject constructor(
 
     fun restoreDefaultBaseUrl() {
         settings.setBaseUrl(SettingsRepository.DEFAULT_BASE_URL)
+    }
+
+    fun setDohUrl(url: String): Boolean {
+        val accepted = settings.setDohUrl(url)
+        if (!accepted) {
+            _events.tryEmit(SettingsUiEvent.Toast(R.string.settings_doh_invalid))
+        }
+        return accepted
     }
 
     /** 设置下载存储路径；空串表示「默认目录」，非空路径会做可写校验，不可写则保留原设置并提示。 */

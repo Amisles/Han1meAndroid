@@ -6,7 +6,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import app.amisles.hanime.domain.model.SiteProbeResult
 import java.io.IOException
-import java.net.InetAddress
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.net.URL
@@ -35,7 +34,8 @@ typealias DiagnosticResult = app.amisles.hanime.domain.model.DiagnosticResult
 @Singleton
 class NetworkDiagnostics @Inject constructor(
     private val site: SiteSettings,
-    private val session: SessionRepository
+    private val session: SessionRepository,
+    private val dns: AppDns
 ) : app.amisles.hanime.domain.repository.DiagnosticsRepository {
 
     private val uaString =
@@ -43,12 +43,14 @@ class NetworkDiagnostics @Inject constructor(
 
     // 三个检测项共用一个 OkHttpClient 实例，复用同一连接池与线程池，避免每次检测都新建并泄漏
     private val sharedClient = OkHttpClient.Builder()
+        .dns(dns)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .followRedirects(false)
         .build()
 
     private val probeClient = OkHttpClient.Builder()
+        .dns(dns)
         .connectTimeout(3, TimeUnit.SECONDS)
         .callTimeout(3, TimeUnit.SECONDS)
         .build()
@@ -104,7 +106,7 @@ class NetworkDiagnostics @Inject constructor(
         }
         val start = System.currentTimeMillis()
         return try {
-            val addresses = InetAddress.getAllByName(host)
+            val addresses = dns.lookup(host)
             val latency = System.currentTimeMillis() - start
             val ipList = addresses.take(3).joinToString(", ") { it.hostAddress ?: "" }
             DiagnosticResult(

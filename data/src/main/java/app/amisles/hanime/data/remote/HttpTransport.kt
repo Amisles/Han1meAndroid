@@ -32,11 +32,13 @@ import okhttp3.Request
 class HttpTransport @Inject constructor(
     @ApplicationContext context: Context,
     private val site: SiteSettings,
-    private val cookieJar: HCookieJar
+    private val cookieJar: HCookieJar,
+    private val dns: AppDns
 ) {
     private val entryInterceptor = EntryInterceptor()
 
     private val client = OkHttpClient.Builder()
+        .dns(dns)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)

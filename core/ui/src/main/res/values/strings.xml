@@ -647,6 +647,15 @@
     <string name="settings_base_url_updated">官网网址已更新</string>
     <string name="settings_base_url_restored">已恢复默认网址</string>
     <string name="settings_base_url_invalid">地址无效，仅支持 https 域名，已保持原设置</string>
+    <string name="settings_doh">DNS 解析（DoH）</string>
+    <string name="settings_doh_system">系统默认</string>
+    <string name="settings_doh_alidns">阿里 DNS</string>
+    <string name="settings_doh_dnspod">腾讯 DNSPod</string>
+    <string name="settings_doh_cloudflare">Cloudflare (1.1.1.1)</string>
+    <string name="settings_doh_google">Google (8.8.8.8)</string>
+    <string name="settings_doh_custom">自定义 DoH 地址…</string>
+    <string name="settings_doh_custom_hint">仅支持 https 的 DoH 地址，留空保存可恢复系统默认</string>
+    <string name="settings_doh_invalid">DoH 地址无效，仅支持 https 域名，已保持原设置</string>
     <string name="settings_language_zh_cn">简体中文</string>
     <string name="settings_language_zh_tw">繁體中文</string>
     <string name="settings_language_en">English</string>

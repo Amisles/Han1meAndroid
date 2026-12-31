@@ -80,6 +80,9 @@ class SettingsStore @Inject constructor(
     private val _baseUrlFlow = MutableStateFlow(SettingsRepository.DEFAULT_BASE_URL)
     override val baseUrlFlow: StateFlow<String> = _baseUrlFlow.asStateFlow()
 
+    private val _dohUrlFlow = MutableStateFlow("")
+    override val dohUrlFlow: StateFlow<String> = _dohUrlFlow.asStateFlow()
+
     private val _appLanguageFlow = MutableStateFlow(LANGUAGE_ZH_CN)
     override val appLanguageFlow: StateFlow<String> = _appLanguageFlow.asStateFlow()
 
@@ -195,6 +198,9 @@ class SettingsStore @Inject constructor(
             storage.write { putString(PreferenceKeys.BASE_URL, safeBaseUrl) }
         }
         _baseUrlFlow.value = safeBaseUrl
+        _dohUrlFlow.value = storage.readString(PreferenceKeys.DOH_URL, "")
+            ?.trim().orEmpty()
+            .let { sanitizeDohUrl(it) ?: "" }
         _appLanguageFlow.value = storage.readString(PreferenceKeys.APP_LANGUAGE, LANGUAGE_ZH_CN)
             ?: LANGUAGE_ZH_CN
         _themeModeFlow.value = ThemeMode.fromName(storage.readString(PreferenceKeys.THEME_MODE, null))
@@ -255,6 +261,7 @@ class SettingsStore @Inject constructor(
     override val subscriptionReminder: Boolean get() = _subscriptionReminderFlow.value
     override val watchStatsEnabled: Boolean get() = _watchStatsEnabledFlow.value
     override val baseUrl: String get() = _baseUrlFlow.value
+    override val dohUrl: String get() = _dohUrlFlow.value
     override val isLoginSupported: Boolean get() = isLoginSupportedHost(baseUrl)
     override val appLanguage: String get() = _appLanguageFlow.value
     override val themeMode: ThemeMode get() = _themeModeFlow.value
@@ -409,6 +416,22 @@ class SettingsStore @Inject constructor(
         storage.write { putString(PreferenceKeys.BASE_URL, safeUrl) }
         _baseUrlFlow.value = safeUrl
         return true
+    }
+
+    override fun setDohUrl(url: String): Boolean {
+        val trimmed = url.trim()
+        val safeUrl = sanitizeDohUrl(trimmed) ?: return false
+        storage.write { putString(PreferenceKeys.DOH_URL, safeUrl) }
+        _dohUrlFlow.value = safeUrl
+        return true
+    }
+
+    private fun sanitizeDohUrl(url: String): String? {
+        if (url.isEmpty()) return ""
+        if (!url.startsWith("https://", ignoreCase = true)) return null
+        val withoutScheme = url.substringAfter("://")
+        val host = withoutScheme.substringBefore('/').substringBefore('?')
+        return if (host.isNotBlank() && HOST_PATTERN.matches(host)) url else null
     }
 
     override fun setMaxDownloadConcurrent(max: Int) {

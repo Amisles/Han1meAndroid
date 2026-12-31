@@ -20,6 +20,11 @@ interface SiteSettings {
      */
     fun setBaseUrl(url: String): Boolean
 
+    /** DoH 服务地址；空串表示使用系统 DNS。 */
+    val dohUrl: String
+    val dohUrlFlow: StateFlow<String>
+    fun setDohUrl(url: String): Boolean
+
     /** 当前站点是否支持应用内登录（官方域名）。镜像站登录接口不可用，界面需提前拦截。 */
     val isLoginSupported: Boolean
     val loginSupportedFlow: StateFlow<Boolean>

@@ -640,6 +640,15 @@
     <string name="settings_base_url_updated">サイトURLを更新しました</string>
     <string name="settings_base_url_restored">デフォルトURLに戻しました</string>
     <string name="settings_base_url_invalid">無効なURLです。https ドメインのみ対応（設定は変更していません）</string>
+    <string name="settings_doh">DNS 解決（DoH）</string>
+    <string name="settings_doh_system">システム既定</string>
+    <string name="settings_doh_alidns">Alibaba DNS</string>
+    <string name="settings_doh_dnspod">Tencent DNSPod</string>
+    <string name="settings_doh_cloudflare">Cloudflare (1.1.1.1)</string>
+    <string name="settings_doh_google">Google (8.8.8.8)</string>
+    <string name="settings_doh_custom">カスタム DoH URL…</string>
+    <string name="settings_doh_custom_hint">https の DoH URL のみ対応。空欄で保存するとシステム既定に戻ります</string>
+    <string name="settings_doh_invalid">無効な DoH URL です。https ドメインのみ対応（設定は変更していません）</string>
     <string name="settings_language_zh_cn">简体中文</string>
     <string name="settings_language_zh_tw">繁體中文</string>
     <string name="settings_language_en">English</string>

@@ -1,6 +1,7 @@
 package app.amisles.hanime
 
 import app.amisles.hanime.core.common.util.BrowserUserAgent
+import app.amisles.hanime.data.remote.AppDns
 import app.amisles.hanime.data.remote.VideoAntiHotlinkProvider
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,12 +22,14 @@ import java.util.concurrent.TimeUnit
  */
 @Singleton
 internal class ImageHttpClient @Inject constructor(
-    private val antiHotlink: VideoAntiHotlinkProvider
+    private val antiHotlink: VideoAntiHotlinkProvider,
+    private val dns: AppDns
 ) {
 
     /** 懒加载单例：全进程复用同一连接池与线程池，避免每张图新建客户端。 */
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .dns(dns)
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .addInterceptor { chain -> chain.proceed(withImageHeaders(chain.request())) }

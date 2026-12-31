@@ -51,12 +51,14 @@ internal class DefaultDownloadTransferHost(
     private val updater: DownloadTaskUpdater,
     private val resolver: DownloadResumeResolver,
     private val budget: DownloadConcurrencyBudget,
-    private val antiHotlink: app.amisles.hanime.data.remote.VideoAntiHotlinkProvider
+    private val antiHotlink: app.amisles.hanime.data.remote.VideoAntiHotlinkProvider,
+    private val dns: app.amisles.hanime.data.remote.AppDns
 ) : DownloadTransferHost {
 
     private val appContext = context.applicationContext ?: context
 
     override val client = OkHttpClient.Builder()
+        .dns(dns)
         .dispatcher(Dispatcher().apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST })
         .connectionPool(
             ConnectionPool(

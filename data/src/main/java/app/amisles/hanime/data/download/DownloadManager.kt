@@ -32,7 +32,8 @@ class DownloadManager @Inject constructor(
     @ApplicationContext context: Context,
     private val downloadDao: DownloadDao,
     settings: DownloadSettings,
-    site: app.amisles.hanime.domain.repository.SiteSettings
+    site: app.amisles.hanime.domain.repository.SiteSettings,
+    dns: app.amisles.hanime.data.remote.AppDns
 ) : DownloadRepository {
 
     private val scopeJob = SupervisorJob()
@@ -52,7 +53,8 @@ class DownloadManager @Inject constructor(
         updater,
         resolver,
         budget,
-        app.amisles.hanime.data.remote.VideoAntiHotlinkProvider(site)
+        app.amisles.hanime.data.remote.VideoAntiHotlinkProvider(site),
+        dns
     )
     private val gate = DownloadGateController(context, settings, scope)
     private val maintenance = DownloadStorageMaintenance(context, store, persistence, settings)

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.NetworkCheck
@@ -91,6 +92,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 data class LanguageOption(val code: String, val label: String)
+
+private const val CUSTOM_DOH = "__custom__"
 
 /** 语言选项：(语言代码, 展示文案资源 id)；返回资源 id 而非已解析字符串，便于在 Composable 内解析。 */
 private fun languageOptionRes(): List<Pair<String, Int>> = listOf(
@@ -222,6 +225,9 @@ fun SettingsScreen(
     var showBaseUrlDialog by remember { mutableStateOf(false) }
     var showAppLockDialog by remember { mutableStateOf(false) }
     var baseUrlInput by remember { mutableStateOf(uiState.baseUrl) }
+    var dohMenuExpanded by remember { mutableStateOf(false) }
+    var showDohDialog by remember { mutableStateOf(false) }
+    var dohInput by remember { mutableStateOf("") }
 
     val baseUrlEditorRequester = remember { BringIntoViewRequester() }
     LaunchedEffect(openBaseUrlEditor) {
@@ -259,6 +265,20 @@ fun SettingsScreen(
     val cacheLimitOptions = listOf(100, 200, 500, 1000, 2000).map {
         it to stringResource(R.string.settings_video_detail_cache_limit_value, it)
     }
+    val dohOptions = listOf(
+        "" to stringResource(R.string.settings_doh_system),
+        "https://dns.alidns.com/dns-query" to stringResource(R.string.settings_doh_alidns),
+        "https://doh.pub/dns-query" to stringResource(R.string.settings_doh_dnspod),
+        "https://cloudflare-dns.com/dns-query" to stringResource(R.string.settings_doh_cloudflare),
+        "https://dns.google/dns-query" to stringResource(R.string.settings_doh_google),
+        CUSTOM_DOH to stringResource(R.string.settings_doh_custom)
+    )
+    val dohSelectedValue = if (uiState.dohUrl in dohOptions.map { it.first }) {
+        uiState.dohUrl
+    } else {
+        CUSTOM_DOH
+    }
+    val dohSelectedLabel = dohOptions.firstOrNull { it.first == uiState.dohUrl }?.second ?: uiState.dohUrl
 
     Column(
         modifier = Modifier
@@ -550,6 +570,24 @@ fun SettingsScreen(
                     )
                 }
                 SettingsGroupDivider()
+                SettingsDropdownRow(
+                    icon = Icons.Outlined.Dns,
+                    title = stringResource(R.string.settings_doh),
+                    selectedLabel = dohSelectedLabel,
+                    expanded = dohMenuExpanded,
+                    onExpandedChange = { dohMenuExpanded = it },
+                    options = dohOptions,
+                    selectedValue = dohSelectedValue,
+                    onSelect = { value ->
+                        if (value == CUSTOM_DOH) {
+                            dohInput = uiState.dohUrl
+                            showDohDialog = true
+                        } else {
+                            viewModel.setDohUrl(value)
+                        }
+                    }
+                )
+                SettingsGroupDivider()
                 SettingsNavRow(
                     icon = Icons.Outlined.NetworkCheck,
                     title = stringResource(R.string.settings_diagnostics),
@@ -687,6 +725,58 @@ fun SettingsScreen(
                     AppSnackbar.show(context.getString(R.string.settings_base_url_restored))
                 }) {
                     Text(stringResource(R.string.common_restore_default), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+
+    if (showDohDialog) {
+        AlertDialog(
+            onDismissRequest = { showDohDialog = false },
+            title = {
+                Text(
+                    stringResource(R.string.settings_doh_custom),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        stringResource(R.string.settings_doh_custom_hint),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                    OutlinedTextField(
+                        value = dohInput,
+                        onValueChange = { dohInput = it },
+                        placeholder = {
+                            Text(
+                                text = "https://dns.example.com/dns-query",
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onBackground
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (viewModel.setDohUrl(dohInput)) showDohDialog = false
+                }) {
+                    Text(stringResource(R.string.common_save), color = MaterialTheme.colorScheme.primary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDohDialog = false }) {
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             containerColor = MaterialTheme.colorScheme.surface
