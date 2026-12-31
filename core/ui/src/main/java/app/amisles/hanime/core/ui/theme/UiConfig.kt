@@ -43,7 +43,6 @@ data class UiConfig(
     val navigationStyle: NavigationStyle = NavigationStyle.AUTO,
     val navBarShowLabels: Boolean = true,
     val compactHomeHeader: Boolean = false,
-    val homeShowCategoryBar: Boolean = true,
     val continueCardStyle: ContinueCardStyle = ContinueCardStyle.COVER,
 ) {
     fun gridColumnsFor(availableWidth: Dp): Int {

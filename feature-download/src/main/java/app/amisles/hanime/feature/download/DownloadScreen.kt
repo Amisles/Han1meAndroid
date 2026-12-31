@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Download
 import app.amisles.hanime.domain.model.DownloadRenameResult
 import app.amisles.hanime.domain.model.DownloadStatus
 import app.amisles.hanime.domain.model.DownloadTask
@@ -55,7 +54,7 @@ import app.amisles.hanime.core.ui.components.WrappingActionRow
 import app.amisles.hanime.core.ui.theme.LocalUiConfig
 import app.amisles.hanime.core.ui.components.ConfirmDeleteDialog
 import app.amisles.hanime.core.ui.components.BottomActionBar
-import app.amisles.hanime.core.ui.components.EmptyState
+import app.amisles.hanime.core.ui.components.KaomojiEmptyView
 import app.amisles.hanime.core.ui.components.RefreshableContent
 import app.amisles.hanime.core.ui.components.BottomBarAction
 import app.amisles.hanime.core.ui.R
@@ -309,10 +308,11 @@ fun DownloadScreen(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        EmptyState(
-                            icon = Icons.Outlined.Download,
-                            title = stringResource(R.string.download_empty),
-                            hint = stringResource(R.string.download_empty_hint)
+                        KaomojiEmptyView(
+                            message = stringResource(R.string.download_empty),
+                            hint = stringResource(R.string.download_empty_hint),
+                            kaomoji = "(´・ω・`)",
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -446,24 +446,19 @@ fun DownloadScreen(
                     if (!useGroupedView) {
                         if (visibleTasks.isEmpty()) {
                             item {
-                                Box(
+                                KaomojiEmptyView(
+                                    message = stringResource(
+                                        if (nameQuery.isBlank()) {
+                                            R.string.download_filter_empty
+                                        } else {
+                                            R.string.download_search_empty
+                                        }
+                                    ),
+                                    kaomoji = "(・_・;)",
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 48.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            if (nameQuery.isBlank()) {
-                                                R.string.download_filter_empty
-                                            } else {
-                                                R.string.download_search_empty
-                                            }
-                                        ),
-                                        fontSize = 13.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                        .padding(vertical = 24.dp)
+                                )
                             }
                         } else {
                             items(visibleTasks, key = { it.id }) { task ->

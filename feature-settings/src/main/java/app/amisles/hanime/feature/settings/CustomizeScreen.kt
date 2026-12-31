@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ViewCarousel
 import androidx.compose.material3.AlertDialog
@@ -310,16 +309,6 @@ fun CustomizeScreen(
                             checked = config.compactHomeHeader,
                             onCheckedChange = { enabled ->
                                 updateConfig { it.copy(compactHomeHeader = enabled) }
-                            }
-                        )
-                        RowDivider()
-                        SettingsSwitchRow(
-                            icon = Icons.Outlined.Category,
-                            title = stringResource(R.string.customize_category_bar),
-                            subtitle = stringResource(R.string.customize_category_bar_summary),
-                            checked = config.homeShowCategoryBar,
-                            onCheckedChange = { enabled ->
-                                updateConfig { it.copy(homeShowCategoryBar = enabled) }
                             }
                         )
                         RowDivider()

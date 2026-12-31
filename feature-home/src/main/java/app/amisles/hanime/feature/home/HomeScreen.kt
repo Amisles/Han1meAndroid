@@ -48,7 +48,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -77,7 +76,6 @@ import app.amisles.hanime.domain.model.isAuthorBlocked
 import app.amisles.hanime.domain.model.withoutBlockedAuthors
 import app.amisles.hanime.core.ui.R
 import app.amisles.hanime.core.ui.components.Banner
-import app.amisles.hanime.core.ui.components.CategoryScroll
 import app.amisles.hanime.core.ui.components.Header
 import app.amisles.hanime.core.ui.components.KaomojiErrorView
 import app.amisles.hanime.core.ui.components.ThumbnailPrefetcher
@@ -93,7 +91,6 @@ import app.amisles.hanime.core.ui.theme.ResponsiveContent
 import app.amisles.hanime.core.ui.theme.WindowWidthSizeClass
 import app.amisles.hanime.core.ui.theme.currentWindowSizeInfo
 import app.amisles.hanime.core.ui.theme.rememberBlockedAuthors
-import app.amisles.hanime.core.ui.model.categories
 import app.amisles.hanime.core.ui.model.homeSectionTitleResMap
 import app.amisles.hanime.core.ui.theme.LocalUiConfig
 import app.amisles.hanime.core.ui.theme.UiConfig
@@ -103,8 +100,6 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 private const val PREFETCH_SECTION_COUNT = 2
 
@@ -162,15 +157,13 @@ private enum class HomeItemType {
     SECTION_HEADER,
     SECTION_VIDEO,
     SECTION_ROW,
-    SECTION_CAROUSEL,
-    SPACER
+    SECTION_CAROUSEL
 }
 
 @Composable
 fun HomeScreen(
     onVideoClick: (String) -> Unit = {},
     onSearchClick: (String) -> Unit = {},
-    onGenreSearch: (String) -> Unit = {},
     onNavigateToSearch: () -> Unit = {},
     onAuthorClick: (String) -> Unit = {},
     onViewMore: (HomeSection) -> Unit = {},
@@ -245,7 +238,6 @@ fun HomeScreen(
         onRefresh = { viewModel.loadHomeData() },
         onVideoClick = onVideoClick,
         onSearchClick = onSearchClick,
-        onGenreSearch = onGenreSearch,
         onNavigateToSearch = onNavigateToSearch,
         onAuthorClick = onAuthorClick,
         onViewMore = onViewMore,
@@ -322,7 +314,6 @@ fun HomeScreenContent(
     onRefresh: () -> Unit = {},
     onVideoClick: (String) -> Unit = {},
     onSearchClick: (String) -> Unit = {},
-    onGenreSearch: (String) -> Unit = {},
     onNavigateToSearch: () -> Unit = {},
     onAuthorClick: (String) -> Unit = {},
     onViewMore: (HomeSection) -> Unit = {},
@@ -341,12 +332,10 @@ fun HomeScreenContent(
     val hazeState = remember { HazeState() }
     val density = LocalDensity.current
     var headerHeight by remember { mutableStateOf(0.dp) }
-    val scope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
     val sizeInfo = currentWindowSizeInfo()
     val cfg = LocalUiConfig.current
     val homeConfig = LocalHomeSectionConfig.current
-    var selectedCategory by remember { mutableStateOf(categories[0].label) }
 
     val isCompactWidth = sizeInfo.widthClass == WindowWidthSizeClass.Compact
     val twoColumnSections = remember(sizeInfo) { homeTwoColumnSections(sizeInfo) }
@@ -431,7 +420,7 @@ fun HomeScreenContent(
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(if (twoColumnSections) 2 else 1),
                     state = listState,
-                    contentPadding = PaddingValues(top = headerHeight),
+                    contentPadding = PaddingValues(top = headerHeight, bottom = 80.dp),
                     horizontalArrangement = Arrangement.spacedBy(HOME_SECTION_GAP),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -625,10 +614,6 @@ fun HomeScreenContent(
                     }
                 }
             }
-
-            item(key = "home-bottom-spacer", contentType = HomeItemType.SPACER, span = StaggeredGridItemSpan.FullLine) {
-                Spacer(modifier = Modifier.height(20.dp))
-            }
         }
         }
                 Column(
@@ -644,24 +629,6 @@ fun HomeScreenContent(
                         onComicClick = onComicClick,
                         modifier = Modifier.homeHeaderHaze(hazeState)
                     )
-                    if (cfg.homeShowCategoryBar) {
-                        CategoryScroll(
-                            selectedCategory = selectedCategory,
-                            onCategorySelected = { category ->
-                                selectedCategory = category
-                                val targetIndex = sectionTitleToIndex[category]
-                                if (targetIndex != null) {
-                                    scope.launch {
-                                        val offset = with(density) { (headerHeight + 8.dp).toPx() }
-                                        listState.animateScrollToItem(targetIndex, scrollOffset = -offset.roundToInt())
-                                    }
-                                } else {
-                                    onGenreSearch(category)
-                                }
-                            },
-                            modifier = Modifier.homeHeaderHaze(hazeState)
-                        )
-                    }
                 }
             }
         }

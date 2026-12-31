@@ -684,6 +684,18 @@
     <string name="settings_blocked_authors">封鎖的作者</string>
     <string name="settings_blocked_authors_none">未封鎖任何作者</string>
     <string name="settings_blocked_authors_summary">已封鎖 %1$d 位作者</string>
+    <string name="settings_section_appearance">外觀</string>
+    <string name="settings_section_appearance_summary">語言、主題與介面樣式</string>
+    <string name="settings_section_playback">播放</string>
+    <string name="settings_section_playback_summary">手勢、畫質、連播與快取</string>
+    <string name="settings_section_privacy">隱私與安全</string>
+    <string name="settings_section_privacy_summary">隱私遮罩、應用鎖與封鎖名單</string>
+    <string name="settings_section_download">下載</string>
+    <string name="settings_section_download_summary">並行數、限速、下載條件與儲存位置</string>
+    <string name="settings_section_notifications">通知與統計</string>
+    <string name="settings_section_notifications_summary">訂閱更新提醒與本機觀看統計</string>
+    <string name="settings_section_network">網路與資料</string>
+    <string name="settings_section_network_summary">站點、DNS、診斷與資料備份</string>
     <string name="blocked_authors_empty">還沒有封鎖任何作者</string>
     <string name="blocked_authors_hint">封鎖後，這些作者的作品不再出現在首頁、搜尋與相關推薦裡；長按影片卡片即可封鎖作者。</string>
     <string name="blocked_authors_remove">解除</string>
@@ -726,8 +738,6 @@
     <string name="customize_group_home_header">首頁標題欄</string>
     <string name="customize_compact_header">緊湊標題欄</string>
     <string name="customize_compact_header_summary">降低首頁頂部標題欄的高度與字號</string>
-    <string name="customize_category_bar">顯示分類條</string>
-    <string name="customize_category_bar_summary">關閉後不再顯示首頁頂部的分類快捷入口</string>
     <string name="customize_continue_style">繼續觀看卡片</string>
     <string name="customize_continue_cover">封面</string>
     <string name="customize_continue_minimal">極簡</string>

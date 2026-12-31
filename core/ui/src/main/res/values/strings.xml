@@ -708,6 +708,18 @@
     <string name="settings_blocked_authors">屏蔽的作者</string>
     <string name="settings_blocked_authors_none">未屏蔽任何作者</string>
     <string name="settings_blocked_authors_summary">已屏蔽 %1$d 位作者</string>
+    <string name="settings_section_appearance">外观</string>
+    <string name="settings_section_appearance_summary">语言、主题与界面样式</string>
+    <string name="settings_section_playback">播放</string>
+    <string name="settings_section_playback_summary">手势、画质、连播与缓存</string>
+    <string name="settings_section_privacy">隐私与安全</string>
+    <string name="settings_section_privacy_summary">隐私遮罩、应用锁与屏蔽名单</string>
+    <string name="settings_section_download">下载</string>
+    <string name="settings_section_download_summary">并发、限速、下载条件与存储位置</string>
+    <string name="settings_section_notifications">通知与统计</string>
+    <string name="settings_section_notifications_summary">订阅更新提醒与本地观看统计</string>
+    <string name="settings_section_network">网络与数据</string>
+    <string name="settings_section_network_summary">站点、DNS、诊断与数据备份</string>
     <string name="blocked_authors_empty">还没有屏蔽任何作者</string>
     <string name="blocked_authors_hint">屏蔽后，这些作者的作品不再出现在首页、搜索与相关推荐里；长按视频卡片即可屏蔽作者。</string>
     <string name="blocked_authors_remove">解除</string>
@@ -750,8 +762,6 @@
     <string name="customize_group_home_header">首页头部</string>
     <string name="customize_compact_header">紧凑标题栏</string>
     <string name="customize_compact_header_summary">降低首页顶部标题栏的高度与字号</string>
-    <string name="customize_category_bar">显示分类条</string>
-    <string name="customize_category_bar_summary">关闭后不再显示首页顶部的分类快捷入口</string>
     <string name="customize_continue_style">继续观看卡片</string>
     <string name="customize_continue_cover">封面</string>
     <string name="customize_continue_minimal">极简</string>

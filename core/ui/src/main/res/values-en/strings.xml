@@ -684,6 +684,18 @@
     <string name="settings_blocked_authors">Blocked authors</string>
     <string name="settings_blocked_authors_none">No blocked authors</string>
     <string name="settings_blocked_authors_summary">%1$d blocked</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_appearance_summary">Language, theme, and interface style</string>
+    <string name="settings_section_playback">Playback</string>
+    <string name="settings_section_playback_summary">Gestures, quality, autoplay, and cache</string>
+    <string name="settings_section_privacy">Privacy &amp; security</string>
+    <string name="settings_section_privacy_summary">Privacy mask, app lock, and blocked authors</string>
+    <string name="settings_section_download">Downloads</string>
+    <string name="settings_section_download_summary">Concurrency, speed limit, conditions, and storage</string>
+    <string name="settings_section_notifications">Notifications &amp; stats</string>
+    <string name="settings_section_notifications_summary">Update reminders and local watch stats</string>
+    <string name="settings_section_network">Network &amp; data</string>
+    <string name="settings_section_network_summary">Site, DNS, diagnostics, and backups</string>
     <string name="blocked_authors_empty">No authors blocked yet</string>
     <string name="blocked_authors_hint">Blocked authors no longer appear on Home, in search results or in related videos. Long-press a video card to block its author.</string>
     <string name="blocked_authors_remove">Unblock</string>
@@ -726,8 +738,6 @@
     <string name="customize_group_home_header">Home header</string>
     <string name="customize_compact_header">Compact header</string>
     <string name="customize_compact_header_summary">Reduce the height and font size of the home header</string>
-    <string name="customize_category_bar">Show category bar</string>
-    <string name="customize_category_bar_summary">Hide the category shortcuts on top of the home page</string>
     <string name="customize_continue_style">Continue watching card</string>
     <string name="customize_continue_cover">Cover</string>
     <string name="customize_continue_minimal">Minimal</string>

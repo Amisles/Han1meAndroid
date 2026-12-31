@@ -99,8 +99,6 @@ internal fun HanimeNavGraph(
                     navController.openVideo(videoUrl) },
                 onSearchClick = { keyword ->
                     navController.navigateToSearch(searchRoute(keyword = keyword)) },
-                onGenreSearch = { genre ->
-                    navController.navigateToSearch(searchRoute(genre = genre)) },
                 onNavigateToSearch = {
                     navController.navigateToSearch(searchRoute()) },
                 onAuthorClick = { author ->

@@ -107,6 +107,11 @@ internal fun SearchRelaxHints(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
+            text = "(´･ω･`)",
+            fontSize = 42.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
             text = stringResource(R.string.search_no_results),
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,

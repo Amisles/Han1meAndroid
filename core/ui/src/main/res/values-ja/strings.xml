@@ -701,6 +701,18 @@
     <string name="settings_blocked_authors">ブロックした作者</string>
     <string name="settings_blocked_authors_none">ブロックした作者はいません</string>
     <string name="settings_blocked_authors_summary">%1$d 人をブロック中</string>
+    <string name="settings_section_appearance">外観</string>
+    <string name="settings_section_appearance_summary">言語・テーマ・UI スタイル</string>
+    <string name="settings_section_playback">再生</string>
+    <string name="settings_section_playback_summary">ジェスチャー・画質・連続再生・キャッシュ</string>
+    <string name="settings_section_privacy">プライバシーとセキュリティ</string>
+    <string name="settings_section_privacy_summary">プライバシーマスク・アプリロック・ブロック一覧</string>
+    <string name="settings_section_download">ダウンロード</string>
+    <string name="settings_section_download_summary">同時数・速度制限・条件・保存先</string>
+    <string name="settings_section_notifications">通知と統計</string>
+    <string name="settings_section_notifications_summary">更新通知とローカル視聴統計</string>
+    <string name="settings_section_network">ネットワークとデータ</string>
+    <string name="settings_section_network_summary">サイト・DNS・診断・バックアップ</string>
     <string name="blocked_authors_empty">まだ作者をブロックしていません</string>
     <string name="blocked_authors_hint">ブロックした作者の作品は、ホーム・検索・関連動画に表示されません。動画カードを長押しすると作者をブロックできます。</string>
     <string name="blocked_authors_remove">解除</string>
@@ -743,8 +755,6 @@
     <string name="customize_group_home_header">ホームのヘッダー</string>
     <string name="customize_compact_header">コンパクトなヘッダー</string>
     <string name="customize_compact_header_summary">ホーム上部ヘッダーの高さと文字サイズを下げます</string>
-    <string name="customize_category_bar">カテゴリーバーを表示</string>
-    <string name="customize_category_bar_summary">オフにするとホーム上部のカテゴリーショートカットを隠します</string>
     <string name="customize_continue_style">続きから見るカード</string>
     <string name="customize_continue_cover">カバー</string>
     <string name="customize_continue_minimal">ミニマル</string>
