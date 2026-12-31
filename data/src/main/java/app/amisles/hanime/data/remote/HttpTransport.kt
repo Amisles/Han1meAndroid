@@ -16,6 +16,7 @@ import app.amisles.hanime.domain.result.DomainError
 import app.amisles.hanime.domain.repository.SiteSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
+import java.net.SocketException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,7 +27,9 @@ import okhttp3.CookieJar
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
 
 @Singleton
 class HttpTransport @Inject constructor(
@@ -101,14 +104,10 @@ class HttpTransport @Inject constructor(
     private fun buildRequest(url: String): Request {
         // 脱敏：query 可能含用户搜索词或带签名的直链参数，不得落盘
         AppLogger.log("HttpTransport", "Building request for URL: ${url.redactUrlForLog()}")
-        return Request.Builder()
-            .url(url)
-            .header("User-Agent", uaString)
-            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8")
-            .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
-            .header("Referer", baseUrl + "/")
-            .get()
-            .build()
+        return BrowserRequestHeaders.applyDocument(
+            Request.Builder().url(url),
+            referer = baseUrl + "/"
+        ).get().build()
     }
 
     /**
@@ -134,11 +133,24 @@ class HttpTransport @Inject constructor(
         )
     }
 
+    private fun execute(request: Request, target: OkHttpClient = client): Response {
+        return try {
+            target.newCall(request).execute()
+        } catch (e: IOException) {
+            if (!isConnectionReset(e) || target.protocols == HTTP1_ONLY) throw e
+            AppLogger.w("HttpTransport", "连接被重置，回退 HTTP/1.1 重试: ${e.javaClass.simpleName}")
+            target.newBuilder().protocols(HTTP1_ONLY).build().newCall(request).execute()
+        }
+    }
+
+    private fun isConnectionReset(e: IOException): Boolean =
+        e is SocketException || e.message?.contains("reset", ignoreCase = true) == true
+
     private suspend fun executeRequest(
         request: Request,
         target: OkHttpClient = client
     ): String = withContext(Dispatchers.IO) {
-        target.newCall(request).execute().use { response ->
+        execute(request, target).use { response ->
             AppLogger.log("HttpTransport", "Response code: ${response.code}")
             if (!response.isSuccessful) {
                 val body = response.body.string()
@@ -186,7 +198,7 @@ class HttpTransport @Inject constructor(
             .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
             .get()
             .build()
-        val (code, html) = client.newCall(req).execute().use { resp ->
+        val (code, html) = execute(req, client).use { resp ->
             val c = resp.code
             val h = if (c in 200..399) resp.body.string() else ""
             c to h
@@ -220,7 +232,7 @@ class HttpTransport @Inject constructor(
             .header("X-Requested-With", "XMLHttpRequest")
             .build()
         AppLogger.log("HttpTransport", label + " -> " + base + path)
-        client.newCall(request).execute().use { response ->
+        execute(request).use { response ->
             val code = response.code
             AppLogger.log("HttpTransport", label + " response code: " + code)
             val body = response.body.string()
@@ -252,7 +264,7 @@ class HttpTransport @Inject constructor(
             .header("Origin", base)
             .header("X-CSRF-TOKEN", csrfToken)
             .build()
-        loginClient.newCall(req).execute().use { resp ->
+        execute(req, loginClient).use { resp ->
             val code = resp.code
             val cookies = resp.headers("Set-Cookie")
             var body: String? = null
@@ -280,7 +292,7 @@ class HttpTransport @Inject constructor(
                 .header("Referer", url)
                 .get()
                 .build()
-            verificationClient.newCall(req).execute().use { resp ->
+            execute(req, verificationClient).use { resp ->
                 AppLogger.log("HttpTransport", "verify session host=$domain code=${resp.code}")
                 if (!resp.isSuccessful) throw IOException("verify failed with code ${resp.code}")
                 resp.body.string()
@@ -313,7 +325,11 @@ class HttpTransport @Inject constructor(
             .header("Origin", base)
             .header("X-CSRF-TOKEN", csrfToken)
             .build()
-        noRedirectClient.newCall(req).execute().use { resp -> resp.code }
+        execute(req, noRedirectClient).use { resp -> resp.code }
+    }
+
+    private companion object {
+        private val HTTP1_ONLY = listOf(Protocol.HTTP_1_1)
     }
 }
 

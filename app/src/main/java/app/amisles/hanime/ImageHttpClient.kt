@@ -1,7 +1,7 @@
 package app.amisles.hanime
 
-import app.amisles.hanime.core.common.util.BrowserUserAgent
 import app.amisles.hanime.data.remote.AppDns
+import app.amisles.hanime.data.remote.BrowserRequestHeaders
 import app.amisles.hanime.data.remote.VideoAntiHotlinkProvider
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,8 +43,5 @@ internal class ImageHttpClient @Inject constructor(
      * 缓存住就会像视频直链那样把旧域名发出去被判盗链（见 VideoAntiHotlink 的同类修正）。
      */
     fun withImageHeaders(request: Request): Request =
-        request.newBuilder()
-            .header("User-Agent", BrowserUserAgent.VALUE)
-            .header("Referer", antiHotlink.referer)
-            .build()
+        BrowserRequestHeaders.applyImage(request, antiHotlink.referer)
 }
